@@ -24,6 +24,15 @@ type AddonDomainAddaddondomainArgs struct {
 	// This parameter is required.
 	Subdomain string `cpanel:"subdomain"`
 
+	// Whether to create a temporary domain as the addon domain, in place of the domain in `newdomain`.
+	// * `1` - The system generates an unused temporary domain name, and derives the subdomain label and document root from it. It ignores the `newdomain`, `subdomain` and `dir` values, and returns the new name in `domain`.
+	// * `0` - Create the addon domain that `newdomain` names. The system refuses a temporary domain in `newdomain`.
+	//
+	// Possible values: `0`, `1`.
+	//
+	// Defaults to `0`.
+	CreateTemporaryDomain *int64 `cpanel:"create_temporary_domain,omitempty"`
+
 	// The addon domain's document root, given as a directory path relative to the account's home directory.
 	//
 	// This value defaults to the subdomain label beneath the account's `public_html` directory.

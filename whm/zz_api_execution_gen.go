@@ -337,7 +337,15 @@ type UapiCpanelArgs struct {
 
 // UapiCpanel calls the WHM API 1 function `uapi_cpanel` — Run UAPI function through WHM API
 //
-// This function calls a UAPI function through the WHM API. This function's output will match the UAPI function that it calls.
+// This function calls a UAPI function through the WHM API. This function's
+// output will match the UAPI function that it calls.
+//
+// **Note:**
+//
+//   - Resellers and API tokens require the `cpanel-api` privilege (*Perform
+//     cPanel API and UAPI functions through the WHM API*) to call this
+//     function. The `list-accts` privilege alone does not grant access.
+//   - Resellers can only call this function for accounts that they own.
 //
 // Available since cPanel & WHM version 86.
 //

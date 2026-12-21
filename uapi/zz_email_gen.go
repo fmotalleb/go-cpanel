@@ -1677,6 +1677,162 @@ func (c *EmailClient) GenerateMailmanOtp(ctx context.Context, args *EmailGenerat
 	return cpanel.UAPICall[string](ctx, c.c, http.MethodGet, "Email", "generate_mailman_otp", args)
 }
 
+// EmailGetArchivingConfigurationArgs are the parameters of the UAPI function `Email::get_archiving_configuration`.
+type EmailGetArchivingConfigurationArgs struct {
+	// A domain name. The function returns only that domain. If you do not use this parameter, the function returns every domain.
+	Domain *string `cpanel:"domain,omitempty"`
+
+	// A Perl regular expression. The function returns only the domains that match it, without regard to case. If you do not use this parameter, the function returns every domain.
+	Regex *string `cpanel:"regex,omitempty"`
+
+	// Extra carries any additional arguments (e.g. UAPI/WHM meta arguments such as api.filter.*, api.sort.*, api.paginate.*).
+	Extra cpanel.Args `cpanel:"-"`
+}
+
+// GetArchivingConfiguration calls the UAPI function `Email::get_archiving_configuration` — Return each domain's email archive configuration
+//
+// This function lists the account's mail domains, with each domain's email archive configuration and the disk space its archive uses.
+//
+// Sort, filter and paginate the list with UAPI's own `api.sort_*`, `api.filter_*` and `api.paginate_*` arguments. To sort by disk usage, pass `api.sort_column=diskused` with `api.sort_method=numeric`.
+//
+// This function replaces API 2's `Email::get_archiving_configuration` function and runs the same code. When you call it, the system runs the hooks registered on both the `UAPI::Email::get_archiving_configuration` and the `Api2::Email::get_archiving_configuration` events, so an existing API 2 hook keeps working.
+//
+// **Note:**
+//
+// * The account must have the *Email Archiving* (`emailarchive`) feature, and the server must have the *Receive Mail* role enabled.
+// * The function fails when the *Email Archiving* setting (`emailarchive`) in WHM's *Tweak Settings* interface is off.
+// * This function is available in demo mode.
+// * The function fails when the `regex` value is not a valid regular expression.
+// * The function reads each domain's archive disk usage, which the system recalculates once a day.
+//
+// Available since cPanel & WHM version cPanel 140.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/cpanel.openapi/email-archiving/email-get_archiving_configuration.md
+func (c *EmailClient) GetArchivingConfiguration(ctx context.Context, args *EmailGetArchivingConfigurationArgs) (*cpanel.UAPIResult[[]EmailGetArchivingConfigurationDataItem], error) {
+	return cpanel.UAPICall[[]EmailGetArchivingConfigurationDataItem](ctx, c.c, http.MethodGet, "Email", "get_archiving_configuration", args)
+}
+
+// EmailGetArchivingConfigurationDataItem is a generated payload type.
+type EmailGetArchivingConfigurationDataItem struct {
+	// Whether the system archives the email messages the domain receives.
+	//
+	// * `1` - Archives them.
+	// * `0` - Does not archive them.
+	//
+	// Possible values: `0`, `1`.
+	ArchiveIncoming int64 `json:"archive_incoming"`
+
+	// The number of days the system keeps an archived message that the domain receives, `0` to keep it forever, or `null` when it does not archive them. The number is a string.
+	ArchiveIncomingRetainDays *string `json:"archive_incoming_retain_days"`
+
+	// Whether the system archives the messages that the domain's mailing lists send. Absent when the server does not run Mailman.
+	//
+	// * `1` - Archives them.
+	// * `0` - Does not archive them.
+	//
+	// Possible values: `0`, `1`.
+	ArchiveMailman int64 `json:"archive_mailman"`
+
+	// The number of days the system keeps an archived mailing list message, `0` to keep it forever, or `null` when it does not archive them. The number is a string. Absent when the server does not run Mailman.
+	ArchiveMailmanRetainDays *string `json:"archive_mailman_retain_days"`
+
+	// Whether the system archives the email messages the domain sends.
+	//
+	// * `1` - Archives them.
+	// * `0` - Does not archive them.
+	//
+	// Possible values: `0`, `1`.
+	ArchiveOutgoing int64 `json:"archive_outgoing"`
+
+	// The number of days the system keeps an archived message that the domain sends, `0` to keep it forever, or `null` when it does not archive them. The number is a string.
+	ArchiveOutgoingRetainDays *string `json:"archive_outgoing_retain_days"`
+
+	// The disk space that the domain's archive uses, in bytes, as a string of digits from the system's daily measurement. `null` when the system has not measured it yet.
+	Diskused *string `json:"diskused"`
+
+	// The mail domain.
+	Domain string `json:"domain"`
+
+	// Whether the server supports any archive type. The function returns `1` for every domain, whether or not the domain archives any messages.
+	//
+	// Possible values: `1`.
+	HasArchive int64 `json:"has_archive"`
+}
+
+// GetArchivingDefaultConfiguration calls the UAPI function `Email::get_archiving_default_configuration` — Return the default email archive configuration
+//
+// This function returns the account's default email archive configuration: for each archive type, whether the system archives it and for how many days. The system applies this configuration to each domain that the account creates later, and the cPanel *Email Archiving* interface can apply it to every existing domain.
+//
+// This function replaces API 2's `Email::get_archiving_default_configuration` function and runs the same code. When you call it, the system runs the hooks registered on both the `UAPI::Email::get_archiving_default_configuration` and the `Api2::Email::get_archiving_default_configuration` events, so an existing API 2 hook keeps working.
+//
+// **Note:**
+//
+// * The account must have the *Email Archiving* (`emailarchive`) feature, and the server must have the *Receive Mail* role enabled.
+// * The function fails when the *Email Archiving* setting (`emailarchive`) in WHM's *Tweak Settings* interface is off.
+// * This function is available in demo mode.
+//
+// Available since cPanel & WHM version cPanel 140.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/cpanel.openapi/email-archiving/email-get_archiving_default_configuration.md
+func (c *EmailClient) GetArchivingDefaultConfiguration(ctx context.Context, extra ...cpanel.Args) (*cpanel.UAPIResult[[]EmailGetArchivingDefaultConfigurationDataItem], error) {
+	return cpanel.UAPICall[[]EmailGetArchivingDefaultConfigurationDataItem](ctx, c.c, http.MethodGet, "Email", "get_archiving_default_configuration", cpanel.CombineArgs(extra...))
+}
+
+// EmailGetArchivingDefaultConfigurationDataItem is a generated payload type.
+type EmailGetArchivingDefaultConfigurationDataItem struct {
+	// The archive type.
+	//
+	// * `incoming` - The email messages the account receives.
+	// * `outgoing` - The email messages the account sends.
+	// * `mailman` - The messages the account's mailing lists send.
+	//
+	// Possible values: `incoming`, `outgoing`, `mailman`.
+	DirectIOn string `json:"direction"`
+
+	// Whether the default configuration archives this type.
+	//
+	// * `1` - Archives it.
+	// * `0` - Does not archive it.
+	//
+	// Possible values: `0`, `1`.
+	Enabled int64 `json:"enabled"`
+
+	// The number of days the system keeps an archived message, `0` to keep it forever, or `null` when the type is not archived.
+	RetentionPeriod *int64 `json:"retention_period"`
+}
+
+// GetArchivingTypes calls the UAPI function `Email::get_archiving_types` — Return the email archive types
+//
+// This function returns the email archive types that the server supports, each with its localized name. Use the type names as the parameter names of UAPI's `Email::set_archiving_configuration` and `Email::set_archiving_default_configuration` functions.
+//
+// This function replaces API 2's `Email::get_archiving_types` function and runs the same code. When you call it, the system runs the hooks registered on both the `UAPI::Email::get_archiving_types` and the `Api2::Email::get_archiving_types` events, so an existing API 2 hook keeps working.
+//
+// **Note:**
+//
+// * The account must have the *Email Archiving* (`emailarchive`) feature, and the server must have the *Receive Mail* role enabled.
+// * The function fails when the *Email Archiving* setting (`emailarchive`) in WHM's *Tweak Settings* interface is off.
+// * This function is available in demo mode.
+// * The `mailman` type is absent when the server does not run Mailman (the `skipmailman` setting).
+//
+// Available since cPanel & WHM version cPanel 140.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/cpanel.openapi/email-archiving/email-get_archiving_types.md
+func (c *EmailClient) GetArchivingTypes(ctx context.Context, extra ...cpanel.Args) (*cpanel.UAPIResult[[]EmailGetArchivingTypesDataItem], error) {
+	return cpanel.UAPICall[[]EmailGetArchivingTypesDataItem](ctx, c.c, http.MethodGet, "Email", "get_archiving_types", cpanel.CombineArgs(extra...))
+}
+
+// EmailGetArchivingTypesDataItem is a generated payload type.
+type EmailGetArchivingTypesDataItem struct {
+	// The name of the type that archives the email messages the account receives.
+	Incoming string `json:"incoming"`
+
+	// The name of the type that archives the messages the account's mailing lists send. Absent when the server does not run Mailman.
+	Mailman string `json:"mailman"`
+
+	// The name of the type that archives the email messages the account sends.
+	Outgoing string `json:"outgoing"`
+}
+
 // EmailGetAutoResponderArgs are the parameters of the UAPI function `Email::get_auto_responder`.
 type EmailGetAutoResponderArgs struct {
 	// The email account name.
@@ -2174,7 +2330,13 @@ type EmailGetMailmanDelegatesData struct {
 
 // GetMainAccountDiskUsage calls the UAPI function `Email::get_main_account_disk_usage` — Return primary email account's disk usage
 //
-// This function returns the disk space that the main account uses.
+// This function returns the disk space that the cPanel account's primary email
+// account uses, in a human-readable format.
+//
+// This function reports **only** the primary email account's mailbox. It does **not**
+// report the cPanel account's total disk usage. To retrieve the cPanel account's total
+// disk usage, use UAPI's `Quota::get_quota_info` or `ResourceUsage::get_usages`
+// functions.
 //
 // **Important:**
 //
@@ -2189,7 +2351,13 @@ func (c *EmailClient) GetMainAccountDiskUsage(ctx context.Context, extra ...cpan
 
 // GetMainAccountDiskUsageBytes calls the UAPI function `Email::get_main_account_disk_usage_bytes` — Return primary email account's disk usage in bytes
 //
-// This function returns the disk space that the cPanel account uses.
+// This function returns the disk space that the cPanel account's primary email
+// account uses, in bytes.
+//
+// This function reports **only** the primary email account's mailbox. It does **not**
+// report the cPanel account's total disk usage. To retrieve the cPanel account's total
+// disk usage, use UAPI's `Quota::get_quota_info` or `ResourceUsage::get_usages`
+// functions.
 //
 // **Important:**
 //
@@ -3713,13 +3881,164 @@ type EmailSetAlwaysAcceptData struct {
 	StatusMsg string `json:"statusmsg"`
 }
 
+// EmailSetArchivingConfigurationArgs are the parameters of the UAPI function `Email::set_archiving_configuration`.
+type EmailSetArchivingConfigurationArgs struct {
+	// A comma-separated list of the account's domains to configure.
+	Domains *string `cpanel:"domains,omitempty"`
+
+	// The number of days to keep the email messages the account receives. Use `0` to keep them forever, or an empty value to stop archiving them.
+	Incoming *string `cpanel:"incoming,omitempty"`
+
+	// The number of days to keep the messages the account's mailing lists send. Use `0` to keep them forever, or an empty value to stop archiving them. The system ignores this parameter when it does not run Mailman.
+	Mailman *string `cpanel:"mailman,omitempty"`
+
+	// The number of days to keep the email messages the account sends. Use `0` to keep them forever, or an empty value to stop archiving them.
+	Outgoing *string `cpanel:"outgoing,omitempty"`
+
+	// Extra carries any additional arguments (e.g. UAPI/WHM meta arguments such as api.filter.*, api.sort.*, api.paginate.*).
+	Extra cpanel.Args `cpanel:"-"`
+}
+
+// SetArchivingConfiguration calls the UAPI function `Email::set_archiving_configuration` — Set the email archive configuration of domains
+//
+// This function sets the email archive configuration of one or more of the account's domains: for each archive type you pass, whether the system archives it and for how many days. A type that you do not pass keeps its configuration. When it enables a type, the system creates the domain's archive mailbox.
+//
+// This function replaces API 2's `Email::set_archiving_configuration` function and runs the same code. When you call it, the system runs the hooks registered on both the `UAPI::Email::set_archiving_configuration` and the `Api2::Email::set_archiving_configuration` events, so an existing API 2 hook keeps working.
+//
+// **Note:**
+//
+// * The account must have the *Email Archiving* (`emailarchive`) feature, and the server must have the *Receive Mail* role enabled.
+// * The function fails when the *Email Archiving* setting (`emailarchive`) in WHM's *Tweak Settings* interface is off.
+// * This function is **not** available in demo mode.
+// * The function does not validate an archive type value: it saves the value's integer part, so `abc` saves `0` (keep forever) and `-5` saves `-5`.
+// * The function fails, and changes nothing, when a domain does not belong to the account or the `domains` value contains a slash (`/`).
+// * When the system cannot save one domain's configuration, the function still succeeds: that domain's row has a `status` of `0` and a `statusmsg` that says why.
+// * The function does not check that you passed the `domains` parameter: without it, the function changes nothing, succeeds and returns …
+//
+// This function requires an HTTP POST request.
+//
+// Available since cPanel & WHM version cPanel 140.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/cpanel.openapi/email-archiving/email-set_archiving_configuration.md
+func (c *EmailClient) SetArchivingConfiguration(ctx context.Context, args *EmailSetArchivingConfigurationArgs) (*cpanel.UAPIResult[[]EmailSetArchivingConfigurationDataItem], error) {
+	return cpanel.UAPICall[[]EmailSetArchivingConfigurationDataItem](ctx, c.c, http.MethodPost, "Email", "set_archiving_configuration", args)
+}
+
+// EmailSetArchivingConfigurationDataItem is a generated payload type.
+type EmailSetArchivingConfigurationDataItem struct {
+	// The archive type.
+	//
+	// * `incoming` - The email messages the account receives.
+	// * `outgoing` - The email messages the account sends.
+	// * `mailman` - The messages the account's mailing lists send.
+	//
+	// Possible values: `incoming`, `outgoing`, `mailman`.
+	DirectIOn string `json:"direction"`
+
+	// The domain.
+	Domain string `json:"domain"`
+
+	// Whether the system now archives this type.
+	//
+	// * `1` - Archives it.
+	// * `0` - Does not archive it.
+	//
+	// Possible values: `0`, `1`.
+	Enabled int64 `json:"enabled"`
+
+	// The number of days the system keeps an archived message, `0` to keep it forever, or `-1` when the type is not archived.
+	RetentionPeriod int64 `json:"retention_period"`
+
+	// Whether the system saved this type's configuration.
+	//
+	// * `1` - Saved.
+	// * `0` - Not saved. The `statusmsg` field says why.
+	//
+	// Possible values: `0`, `1`.
+	Status int64 `json:"status"`
+
+	// A message that describes the result. Absent when the function stopped archiving the type.
+	StatusMsg string `json:"statusmsg"`
+}
+
+// EmailSetArchivingDefaultConfigurationArgs are the parameters of the UAPI function `Email::set_archiving_default_configuration`.
+type EmailSetArchivingDefaultConfigurationArgs struct {
+	// The number of days to keep the email messages the account receives. Use `0` to keep them forever, or an empty value to stop archiving them.
+	Incoming *string `cpanel:"incoming,omitempty"`
+
+	// The number of days to keep the messages the account's mailing lists send. Use `0` to keep them forever, or an empty value to stop archiving them. The system ignores this parameter when it does not run Mailman.
+	Mailman *string `cpanel:"mailman,omitempty"`
+
+	// The number of days to keep the email messages the account sends. Use `0` to keep them forever, or an empty value to stop archiving them.
+	Outgoing *string `cpanel:"outgoing,omitempty"`
+
+	// Extra carries any additional arguments (e.g. UAPI/WHM meta arguments such as api.filter.*, api.sort.*, api.paginate.*).
+	Extra cpanel.Args `cpanel:"-"`
+}
+
+// SetArchivingDefaultConfiguration calls the UAPI function `Email::set_archiving_default_configuration` — Set the default email archive configuration
+//
+// This function sets the account's default email archive configuration: for each archive type, whether the system archives it and for how many days. The system applies this configuration to each domain that the account creates later. It does not change the configuration of existing domains; to change that, use UAPI's `Email::set_archiving_configuration` function.
+//
+// Pass every archive type that you want to archive: the function stops archiving each type that you do not pass.
+//
+// This function replaces API 2's `Email::set_archiving_default_configuration` function and runs the same code. When you call it, the system runs the hooks registered on both the `UAPI::Email::set_archiving_default_configuration` and the `Api2::Email::set_archiving_default_configuration` events, so an existing API 2 hook keeps working.
+//
+// **Note:**
+//
+// * The account must have the *Email Archiving* (`emailarchive`) feature, and the server must have the *Receive Mail* role enabled.
+// * The function fails when the *Email Archiving* setting (`emailarchive`) in WHM's *Tweak Settings* interface is off.
+// * This function is **not** available in demo mode.
+// * The function does not validate an archive type value: it saves the value's integer part, so `abc` saves `0` (keep forever) and `-5` saves `-5`.
+//
+// This function requires an HTTP POST request.
+//
+// Available since cPanel & WHM version cPanel 140.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/cpanel.openapi/email-archiving/email-set_archiving_default_configuration.md
+func (c *EmailClient) SetArchivingDefaultConfiguration(ctx context.Context, args *EmailSetArchivingDefaultConfigurationArgs) (*cpanel.UAPIResult[[]EmailSetArchivingDefaultConfigurationDataItem], error) {
+	return cpanel.UAPICall[[]EmailSetArchivingDefaultConfigurationDataItem](ctx, c.c, http.MethodPost, "Email", "set_archiving_default_configuration", args)
+}
+
+// EmailSetArchivingDefaultConfigurationDataItem is a generated payload type.
+type EmailSetArchivingDefaultConfigurationDataItem struct {
+	// The archive type.
+	//
+	// * `incoming` - The email messages the account receives.
+	// * `outgoing` - The email messages the account sends.
+	// * `mailman` - The messages the account's mailing lists send.
+	//
+	// Possible values: `incoming`, `outgoing`, `mailman`.
+	DirectIOn string `json:"direction"`
+
+	// Whether the system now archives this type.
+	//
+	// * `1` - Archives it.
+	// * `0` - Does not archive it.
+	//
+	// Possible values: `0`, `1`.
+	Enabled int64 `json:"enabled"`
+
+	// The number of days the system keeps an archived message, `0` to keep it forever, or `-1` when the type is not archived.
+	RetentionPeriod int64 `json:"retention_period"`
+
+	// The function always returns `1` for each type.
+	//
+	// Possible values: `1`.
+	Status int64 `json:"status"`
+
+	// A message that describes what the function did with this type.
+	StatusMsg string `json:"statusmsg"`
+}
+
 // EmailSetDefaultAddressArgs are the parameters of the UAPI function `Email::set_default_address`.
 type EmailSetDefaultAddressArgs struct {
 	// The method to use to handle unroutable mail.
 	// * `fwd` — Forward messages to the `fwdemail` parameter’s address.
 	// * `fail` — Bounce messages back to the sender, and include the `failmsgs` parameter’s failure message.
 	// * `blackhole` — Send messages to the `/dev/null/` directory. This method does **not** generate a failure notice.
-	// * `pipe` — Pipe mail to the `pipefwd` parameter’s application. This parameter requires the [File Storage role](https://go.cpanel.net/serverroles). …
+	// * `pipe` — Pipe mail to the `pipefwd` parameter’s application. This parameter requires the [File Storage role](https://go.cpanel.net/serverroles).
+	// * `system` — Forward messa …
 	//
 	// This parameter is required.
 	Fwdopt string `cpanel:"fwdopt"`
@@ -4203,9 +4522,17 @@ type EmailTraceFilterArgs struct {
 //
 // When you disable the [Receive Mail](https://go.cpanel.net/serverroles) role, the system **disables** this function.
 //
+// **Warning:**
+//
+// We deprecated this function. Use UAPI's `Email::trace_filter_data` function.
+//
+// This function is deprecated upstream.
+//
 // Available since cPanel & WHM version cPanel 11.42.
 //
 // Documentation: https://api.docs.cpanel.net/specifications/cpanel.openapi/email-filtering/email-trace_filter.md
+//
+// Deprecated: cPanel & WHM mark this function as deprecated.
 func (c *EmailClient) TraceFilter(ctx context.Context, args *EmailTraceFilterArgs) (*cpanel.UAPIResult[EmailTraceFilterData], error) {
 	return cpanel.UAPICall[EmailTraceFilterData](ctx, c.c, http.MethodGet, "Email", "trace_filter", args)
 }
@@ -4218,6 +4545,93 @@ type EmailTraceFilterData struct {
 	//
 	// This output may contain HTML.
 	Trace string `json:"trace"`
+}
+
+// EmailTraceFilterDataArgs are the parameters of the UAPI function `Email::trace_filter_data`.
+type EmailTraceFilterDataArgs struct {
+	// The message to test, as Exim reads it: its headers, a blank line, then its body. A filter that tests a header only matches a message that has that header.
+	//
+	// This parameter is required.
+	Msg string `cpanel:"msg"`
+
+	// The email account whose filter to test. If you do not use this parameter, the function tests the main domain's filter in the `/etc/vfilters` directory. In Webmail, the function always tests the logged-in email account's own filter, whatever value this parameter holds.
+	Account *string `cpanel:"account,omitempty"`
+
+	// Extra carries any additional arguments (e.g. UAPI/WHM meta arguments such as api.filter.*, api.sort.*, api.paginate.*).
+	Extra cpanel.Args `cpanel:"-"`
+}
+
+// TraceFilterData calls the UAPI function `Email::trace_filter_data` — Test a message against an email filter
+//
+// This function tests a message against the main domain's email filter or an email account's filter, and returns what the filter would do as structured data. It changes nothing: it runs Exim's filter test (`sendmail -v -bF`) on the filter file with the message.
+//
+// The data is raw, unencoded text, as Exim reports it. The caller encodes each field for where it shows it, for example with HTML encoding in a web page.
+//
+// This function replaces UAPI's `Email::trace_filter` function, which returns the same trace as one HTML string. API 2's `Email::tracefilter` function calls `Email::trace_filter`.
+//
+// **Note:**
+//
+// * The account must have the *Email Filters* (`blockers`) feature.
+// * This function is **not** available in demo mode.
+// * The function fails when the domain or the email account has no filter file, or when Exim's filter test fails.
+//
+// **Important:**
+//
+// When you disable the [Receive Mail](https://go.cpanel.net/serverroles) role, the system **disables** this function.
+//
+// Available since cPanel & WHM version cPanel 140.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/cpanel.openapi/email-filtering/email-trace_filter_data.md
+func (c *EmailClient) TraceFilterData(ctx context.Context, args *EmailTraceFilterDataArgs) (*cpanel.UAPIResult[EmailTraceFilterDataData], error) {
+	return cpanel.UAPICall[EmailTraceFilterDataData](ctx, c.c, http.MethodGet, "Email", "trace_filter_data", args)
+}
+
+// EmailTraceFilterDataDataMatchedConditionsItem is a generated payload type.
+type EmailTraceFilterDataDataMatchedConditionsItem struct {
+	// Whether the condition is part of a larger condition, such as one side of an `or`.
+	//
+	// * `1` - A part of a larger condition.
+	// * `0` - A whole condition.
+	//
+	// Possible values: `0`, `1`.
+	SubCondition int64 `json:"sub_condition"`
+
+	// The condition, as Exim reports it.
+	Text string `json:"text"`
+}
+
+// EmailTraceFilterDataDataResultsItem is a generated payload type.
+type EmailTraceFilterDataDataResultsItem struct {
+	// Whether the line states the outcome of the test: that normal delivery will occur, that the filter set up a significant delivery or other action, or that no other deliveries will occur.
+	//
+	// * `1` - The outcome.
+	// * `0` - Any other line.
+	//
+	// Possible values: `0`, `1`.
+	Significant int64 `json:"significant"`
+
+	// The line.
+	Text string `json:"text"`
+}
+
+// EmailTraceFilterDataData is a generated payload type.
+type EmailTraceFilterDataData struct {
+	// Whether Exim treats the message as an error message (a bounce). When it does, the trace stops there, and the `matched_conditions` and `messages` return fields hold only what Exim reported before.
+	//
+	// * `1` - An error message.
+	// * `0` - Not an error message.
+	//
+	// Possible values: `0`, `1`.
+	IsErrorMessage int64 `json:"is_error_message"`
+
+	// The filter conditions that the message matched, the last one Exim matched first.
+	MatchedConditions []EmailTraceFilterDataDataMatchedConditionsItem `json:"matched_conditions"`
+
+	// Exim's other messages about the test, one line each.
+	Messages []string `json:"messages"`
+
+	// What the filter would do with the message, one line each, as Exim reports it.
+	Results []EmailTraceFilterDataDataResultsItem `json:"results"`
 }
 
 // EmailUnsetManualMXRedirectsArgs are the parameters of the UAPI function `Email::unset_manual_mx_redirects`.

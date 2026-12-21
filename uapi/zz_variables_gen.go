@@ -150,6 +150,14 @@ type VariablesGetServerInformationData struct {
 	// Possible values: `1`, `0`.
 	DisableBoxtrapper *int64 `json:"disable_boxtrapper"`
 
+	// Whether the [GoAccess](https://docs.cpanel.net/cpanel/metrics/goaccess/) statistics program is disabled.
+	//
+	// * `1` - Disabled.
+	// * `0` - Enabled.
+	//
+	// Possible values: `1`, `0`.
+	DisableGoaccess *int64 `json:"disable_goaccess"`
+
 	// Whether Mailman mailing lists are enabled.
 	//
 	// * `1` - Enabled.
@@ -329,6 +337,9 @@ type VariablesGetServerInformationData struct {
 
 	// The number of seconds that a PHP script can run before the system terminates it.
 	PHPMaximumExecutionTime *int64 `json:"php_maximum_execution_time"`
+
+	// The maximum amount of memory, in megabytes (MB), that cPanel's internal PHP scripts can use.
+	PHPMemoryLimit *int64 `json:"php_memory_limit"`
 
 	// Whether PHP `open_basedir` protection is enabled on the server.
 	//

@@ -21,7 +21,9 @@ type DeleteCustomizationsArgs struct {
 	// This parameter is required.
 	Application string `cpanel:"application"`
 
-	// The theme name for the customization.
+	// The theme name for the customization. The `meridian` value works even when the Meridian plugin is not installed, so you can delete data that you saved before you removed the plugin.
+	//
+	// Possible values: `jupiter`, `meridian`.
 	//
 	// This parameter is required.
 	Theme string `cpanel:"theme"`
@@ -44,7 +46,7 @@ type DeleteCustomizationsArgs struct {
 // Server owners and resellers can supply customization data to whitelabel portions
 // of the product or customize the cPanel experience for their users.
 //
-// This function is used to delete customization data for the Jupiter theme **only**.
+// This function works on the `jupiter` theme and on the `meridian` theme. The `meridian` theme stores its own fields, which are separate from the `jupiter` theme's fields, and the call deletes only the values of the theme that you name.
 //
 // If you provide the optional `path` parameter, the API will removed only the specific element specified in the `.` separated path.
 // See the parameter for more details.
@@ -65,7 +67,9 @@ type RetrieveCustomizationsArgs struct {
 	// This parameter is required.
 	Application string `cpanel:"application"`
 
-	// The theme for the customization.
+	// The theme for the customization. The `meridian` value works even when the Meridian plugin is not installed, so you can retrieve data that you saved before you removed the plugin.
+	//
+	// Possible values: `jupiter`, `meridian`.
 	//
 	// This parameter is required.
 	Theme string `cpanel:"theme"`
@@ -80,13 +84,130 @@ type RetrieveCustomizationsArgs struct {
 //
 // Customization data includes brand logos and colors.
 //
-// This function is used to retrieve customization data for the Jupiter theme **only**.
+// This function works on the `jupiter` theme and on the `meridian` theme.
 //
 // Available since cPanel & WHM version 100.
 //
 // Documentation: https://api.docs.cpanel.net/specifications/whm.openapi/customizations/customizations-retrieve_customizations.md
-func (c *Client) RetrieveCustomizations(ctx context.Context, args *RetrieveCustomizationsArgs) (*cpanel.WHMResult[json.RawMessage], error) {
-	return cpanel.WHMCall[json.RawMessage](ctx, c.c, http.MethodGet, "retrieve_customizations", args)
+func (c *Client) RetrieveCustomizations(ctx context.Context, args *RetrieveCustomizationsArgs) (*cpanel.WHMResult[RetrieveCustomizationsData], error) {
+	return cpanel.WHMCall[RetrieveCustomizationsData](ctx, c.c, http.MethodGet, "retrieve_customizations", args)
+}
+
+// For the `meridian` theme **only**, the hex-code background colors for the dark and light modes.
+type RetrieveCustomizationsDataBrandColorsBackground struct {
+	// For the `meridian` theme **only**, the background color in dark mode.
+	Dark string `json:"dark"`
+
+	// For the `meridian` theme **only**, the background color in light mode.
+	Light string `json:"light"`
+}
+
+// For the `meridian` theme **only**, the hex-code background colors of the surfaces (the header, the sidebar and the cards) for the dark and light modes. An empty value keeps Meridian's default.
+type RetrieveCustomizationsDataBrandColorsSurfaceBackground struct {
+	// For the `meridian` theme **only**, the surface background color in dark mode.
+	Dark string `json:"dark"`
+
+	// For the `meridian` theme **only**, the surface background color in light mode.
+	Light string `json:"light"`
+}
+
+// For the `meridian` theme **only**, the hex-code text colors of the surfaces (the header, the sidebar and the cards) for the dark and light modes. An empty value keeps Meridian's default.
+type RetrieveCustomizationsDataBrandColorsSurfaceText struct {
+	// For the `meridian` theme **only**, the surface text color in dark mode.
+	Dark string `json:"dark"`
+
+	// For the `meridian` theme **only**, the surface text color in light mode.
+	Light string `json:"light"`
+}
+
+// For the `meridian` theme **only**, the hex-code text colors for the dark and light modes.
+type RetrieveCustomizationsDataBrandColorsText struct {
+	// For the `meridian` theme **only**, the text color in dark mode.
+	Dark string `json:"dark"`
+
+	// For the `meridian` theme **only**, the text color in light mode.
+	Light string `json:"light"`
+}
+
+// The hex-code colors used to apply a custom color palette to the interface.
+type RetrieveCustomizationsDataBrandColors struct {
+	// The accent color to apply to the interface.
+	Accent string `json:"accent"`
+
+	// For the `meridian` theme **only**, the hex-code background colors for the dark and light modes.
+	Background RetrieveCustomizationsDataBrandColorsBackground `json:"background"`
+
+	// For the `jupiter` theme **only**, the link color to apply to the interface.
+	Link string `json:"link"`
+
+	// For the `jupiter` theme **only**, the primary color to apply to the interface.
+	Primary string `json:"primary"`
+
+	// For the `meridian` theme **only**, the hex-code background colors of the surfaces (the header, the sidebar and the cards) for the dark and light modes. An empty value keeps Meridian's default.
+	SurfaceBackground RetrieveCustomizationsDataBrandColorsSurfaceBackground `json:"surfaceBackground"`
+
+	// For the `meridian` theme **only**, the hex-code text colors of the surfaces (the header, the sidebar and the cards) for the dark and light modes. An empty value keeps Meridian's default.
+	SurfaceText RetrieveCustomizationsDataBrandColorsSurfaceText `json:"surfaceText"`
+
+	// For the `meridian` theme **only**, the hex-code text colors for the dark and light modes.
+	Text RetrieveCustomizationsDataBrandColorsText `json:"text"`
+}
+
+// Logo information used to add your custom logo to the interface.
+type RetrieveCustomizationsDataBrandLogo struct {
+	// The description of the logo used for accessibility requirements.
+	Description string `json:"description"`
+
+	// The base64-encoded logo used on black or dark backgrounds. The logo is in the SVG file format.
+	ForDarkBackground string `json:"forDarkBackground"`
+
+	// The base64-encoded logo used on white or light backgrounds. The logo is in the SVG file format.
+	ForLightBackground string `json:"forLightBackground"`
+}
+
+// The brand customization data.
+type RetrieveCustomizationsDataBrand struct {
+	// The hex-code colors used to apply a custom color palette to the interface.
+	Colors RetrieveCustomizationsDataBrandColors `json:"colors"`
+
+	// For the `meridian` theme **only**, the company name.
+	Company string `json:"company"`
+
+	// The base64-encoded favorites icon.
+	Favicon string `json:"favicon"`
+
+	// Logo information used to add your custom logo to the interface.
+	Logo RetrieveCustomizationsDataBrandLogo `json:"logo"`
+
+	// For the `meridian` theme **only**, the brand name.
+	Name string `json:"name"`
+}
+
+// Optional documentation information.
+type RetrieveCustomizationsDataDocumentation struct {
+	// URL to the companies documentation site.
+	URL string `json:"url"`
+}
+
+// Optional help information.
+type RetrieveCustomizationsDataHelp struct {
+	// URL to the companies customer support site.
+	URL string `json:"url"`
+}
+
+// The customization data for the theme. An empty string means the value is not set.
+type RetrieveCustomizationsData struct {
+	// The brand customization data.
+	Brand RetrieveCustomizationsDataBrand `json:"brand"`
+
+	// Optional documentation information.
+	Documentation RetrieveCustomizationsDataDocumentation `json:"documentation"`
+
+	// Optional help information.
+	Help RetrieveCustomizationsDataHelp `json:"help"`
+
+	// For the `meridian` theme **only**, the fallback theme for the **Switch Back** control in the Meridian theme. Meridian uses it when the system did not save the account's initial theme when it created the account (older accounts only). An empty value means that Meridian uses the server's default theme.
+	SwitchBackTheme string `json:"switch_back_theme"`
 }
 
 // UpdateCustomizationsArgs are the parameters of the WHM API 1 function `update_customizations`.
@@ -103,9 +224,9 @@ type UpdateCustomizationsArgs struct {
 	// This parameter is required.
 	Data string `cpanel:"data"`
 
-	// The theme name for the customization.
+	// The theme name for the customization. The `meridian` value requires the Meridian plugin.
 	//
-	// Possible values: `jupiter`.
+	// Possible values: `jupiter`, `meridian`.
 	//
 	// This parameter is required.
 	Theme string `cpanel:"theme"`
@@ -120,7 +241,20 @@ type UpdateCustomizationsArgs struct {
 //
 // Customization data includes brand logos and colors.
 //
-// This function is used to save customization data for the Jupiter theme **only**.
+// This function saves customization data for the `jupiter` theme and for the `meridian` theme. The fields that begin "For the `meridian` theme **only**" apply to the `meridian` theme alone, and the `meridian` theme refuses the `jupiter` theme's fields that it does not use.
+//
+// The function saves data for the `meridian` theme **only** when the Meridian plugin is installed and enabled on the server. Otherwise, it fails.
+//
+// The `data` parameter must be a JSON object. If it is not valid JSON, or if it is a JSON array, string, or `null`, the function fails with a reason that names the parameter.
+//
+// For the `meridian` theme **only**, the function limits the size of these values, because Meridian reads them on each cPanel page load:
+//
+// * `brand.logo.forLightBackground`, `brand.logo.forDarkBackground` and `brand.favicon` — 133,336 bytes of base64 data (a 100,000-byte file).
+// * `brand.logo.description` — 200 bytes.
+//
+// **Important:**
+//
+// The function checks that each logo is base64-encoded SVG with an `svg` root element. It does **not** remove scripts, event handlers, or other active content from the SVG files. Display the logos **only** as images (for example, an `img` element with a `data:image/svg+xml` URI), where browsers do not run scripts. Do **not** insert the SVG markup into a page or serve it as a document.
 //
 // This function requires an HTTP POST request.
 //

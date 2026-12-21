@@ -11,6 +11,202 @@ import (
 	cpanel "github.com/fmotalleb/go-cpanel"
 )
 
+// SSHDelkeyArgs are the parameters of the UAPI function `SSH::delkey`.
+type SSHDelkeyArgs struct {
+	// The key file's name in the account's `~/.ssh` directory. UAPI's `SSH::listkeys` function returns this value in its `name` field.
+	//
+	// The function removes `/`, whitespace, and `..` from this value before it uses it. When the result is empty or starts with a period, the function deletes nothing and fails.
+	//
+	// This parameter is required.
+	Name string `cpanel:"name"`
+
+	// Whether to leave a deleted public key authorized for SSH login. This parameter only applies when the deleted file is a public key. Deleting a public key deauthorizes it unless you set this parameter to `1`.
+	//
+	// * `1` - Leave its `authorized_keys` line.
+	// * `0` - Remove its `authorized_keys` line.
+	//
+	// Possible values: `0`, `1`.
+	//
+	// Defaults to `0`.
+	LeaveAuthorized *int64 `cpanel:"leave_authorized,omitempty"`
+
+	// Whether to delete the public key.
+	//
+	// * `1` - Delete the public key (the `name` file with a `.pub` extension).
+	// * `0` - Delete the file that the `name` parameter names (the private key when the name has no extension).
+	//
+	// To delete a key pair, call this function twice: once with this parameter set to `1` for the public key, and once with it set to `0` for the private key.
+	//
+	// Possible values: `0`, `1`.
+	//
+	// Defaults to `0`.
+	Pub *int64 `cpanel:"pub,omitempty"`
+
+	// Extra carries any additional arguments (e.g. UAPI/WHM meta arguments such as api.filter.*, api.sort.*, api.paginate.*).
+	Extra cpanel.Args `cpanel:"-"`
+}
+
+// Delkey calls the UAPI function `SSH::delkey` — Delete an SSH key
+//
+// This function deletes one SSH key file from the account's `~/.ssh` directory.
+//
+// This function replaces API 2's `SSH::delkey` function and runs the same code. When you call it, the system runs the hooks registered on both the `UAPI::SSH::delkey` and the `Api2::SSH::delkey` events, so an existing API 2 hook keeps working.
+//
+// **Note:**
+//
+// * The account must have the *SSH Access* (`ssh`) feature.
+// * This function is **not** available in demo mode.
+// * The function fails when it cannot delete the file, for example because no key has that name.
+//
+// This function requires an HTTP POST request.
+//
+// Available since cPanel & WHM version cPanel 140.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/cpanel.openapi/ssh/ssh-delkey.md
+func (c *SSHClient) Delkey(ctx context.Context, args *SSHDelkeyArgs) (*cpanel.UAPIResult[[]SSHDelkeyDataItem], error) {
+	return cpanel.UAPICall[[]SSHDelkeyDataItem](ctx, c.c, http.MethodPost, "SSH", "delkey", args)
+}
+
+// SSHDelkeyDataItem is a generated payload type.
+type SSHDelkeyDataItem struct {
+	// The deleted file's absolute path.
+	Keyfile string `json:"keyfile"`
+
+	// The value that you passed for the `leave_authorized` parameter, or `null`.
+	LeaveAuthorized *int64 `json:"leave_authorized"`
+
+	// The deleted file's name in the `~/.ssh` directory.
+	Name string `json:"name"`
+}
+
+// SSHFetchkeyArgs are the parameters of the UAPI function `SSH::fetchkey`.
+type SSHFetchkeyArgs struct {
+	// The key file's name in the account's `~/.ssh` directory. UAPI's `SSH::listkeys` function returns this value in its `name` field.
+	//
+	// The function removes `/`, whitespace, and `..` from this value before it uses it. When no key has the resulting name, the function succeeds and returns the name with a `null` key.
+	//
+	// This parameter is required.
+	Name string `cpanel:"name"`
+
+	// Whether to return the public key.
+	//
+	// * `1` - Return the public key (the `name` file with a `.pub` extension).
+	// * `0` - Return the file that the `name` parameter names (the private key when the name has no extension).
+	//
+	// Possible values: `0`, `1`.
+	//
+	// Defaults to `0`.
+	Pub *int64 `cpanel:"pub,omitempty"`
+
+	// Extra carries any additional arguments (e.g. UAPI/WHM meta arguments such as api.filter.*, api.sort.*, api.paginate.*).
+	Extra cpanel.Args `cpanel:"-"`
+}
+
+// Fetchkey calls the UAPI function `SSH::fetchkey` — Return the text of an SSH key
+//
+// This function returns the text of one SSH key in the account's `~/.ssh` directory, a public key or a private key.
+//
+// **Important:**
+//
+// A private key is a secret. This function is **not** available in demo mode or to a read-only API token, because it can return one.
+//
+// This function replaces API 2's `SSH::fetchkey` function and runs the same code. When you call it, the system runs the hooks registered on both the `UAPI::SSH::fetchkey` and the `Api2::SSH::fetchkey` events, so an existing API 2 hook keeps working.
+//
+// **Note:**
+//
+// The account must have the *SSH Access* (`ssh`) feature.
+//
+// Available since cPanel & WHM version cPanel 140.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/cpanel.openapi/ssh/ssh-fetchkey.md
+func (c *SSHClient) Fetchkey(ctx context.Context, args *SSHFetchkeyArgs) (*cpanel.UAPIResult[[]SSHFetchkeyDataItem], error) {
+	return cpanel.UAPICall[[]SSHFetchkeyDataItem](ctx, c.c, http.MethodGet, "SSH", "fetchkey", args)
+}
+
+// SSHFetchkeyDataItem is a generated payload type.
+type SSHFetchkeyDataItem struct {
+	// The key's text. When no key has the given name, this value is `null`.
+	Key *string `json:"key"`
+
+	// The key file's name in the `~/.ssh` directory.
+	Name string `json:"name"`
+}
+
+// SSHGenkeyArgs are the parameters of the UAPI function `SSH::genkey`.
+type SSHGenkeyArgs struct {
+	// Whether to fail when the key's file already exists. The system renames an existing key's files before it checks this parameter, so setting this parameter to `1` does not prevent that rename.
+	//
+	// * `1` - Fail when the key's file still exists. The system has already renamed the old files by then.
+	// * `0` - Create the new pair.
+	//
+	// Possible values: `0`, `1`.
+	//
+	// Defaults to `0`.
+	AbortOnExistingKey *int64 `cpanel:"abort_on_existing_key,omitempty"`
+
+	// The key's size, in bits, from `768` to `4096`.
+	//
+	// Defaults to `4096`.
+	Bits *int64 `cpanel:"bits,omitempty"`
+
+	// A comment to store with the public key. If you do not use this parameter, the system uses none.
+	Comment *string `cpanel:"comment,omitempty"`
+
+	// The key file's name in the account's `~/.ssh` directory. The function stores the private key in this file and the public key in the file with the `.pub` extension added. For a DSA key, the default is `id_dsa`.
+	//
+	// The name can contain only the characters `A-Z`, `a-z`, `0-9`, `-`, `_`, and `.`. It cannot start with a period or be a reserved name, such as `authorized_keys`. A name with `/` or whitespace, or one that starts with a period, makes the function fail with an `Invalid filename` error. Any o …
+	Name *string `cpanel:"name,omitempty"`
+
+	// The passphrase that protects the private key. If you use this parameter, the passphrase must be at least five characters long and meet the server's required strength for SSH keys. If you do not use this parameter, the private key has no passphrase, and the function returns a security warning in the `warnings` field of the `data` object. The function reads this parameter only when the `passphrase` parameter is empty.
+	Pass *string `cpanel:"pass,omitempty"`
+
+	// Another name for the `pass` parameter. If you use both parameters, the function uses this parameter's value. If you use this parameter, the passphrase must be at least five characters long and meet the server's required strength for SSH keys.
+	Passphrase *string `cpanel:"passphrase,omitempty"`
+
+	// The key's algorithm.
+	//
+	// * `rsa`
+	// * `dsa`
+	//
+	// Any other value creates an RSA key.
+	//
+	// Defaults to `rsa`.
+	Type2 *string `cpanel:"type,omitempty"`
+
+	// Extra carries any additional arguments (e.g. UAPI/WHM meta arguments such as api.filter.*, api.sort.*, api.paginate.*).
+	Extra cpanel.Args `cpanel:"-"`
+}
+
+// Genkey calls the UAPI function `SSH::genkey` — Create an SSH key pair
+//
+// This function creates an SSH key pair in the account's `~/.ssh` directory. It does **not** authorize the public key for SSH login. To do that, use API 2's `SSH::authkey` function.
+//
+// **Important:**
+//
+// The system renames an existing key's files before it validates the other input, so a failed call can still rename them.
+//
+// This function replaces API 2's `SSH::genkey` function and runs the same code. When you call it, the system runs the hooks registered on both the `UAPI::SSH::genkey` and the `Api2::SSH::genkey` events, so an existing API 2 hook keeps working.
+//
+// **Note:**
+//
+// * The account must have the *SSH Access* (`ssh`) feature.
+// * This function is **not** available in demo mode.
+//
+// This function requires an HTTP POST request.
+//
+// Available since cPanel & WHM version cPanel 140.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/cpanel.openapi/ssh/ssh-genkey.md
+func (c *SSHClient) Genkey(ctx context.Context, args *SSHGenkeyArgs) (*cpanel.UAPIResult[SSHGenkeyData], error) {
+	return cpanel.UAPICall[SSHGenkeyData](ctx, c.c, http.MethodPost, "SSH", "genkey", args)
+}
+
+// Data that the function returns only when it creates a key without a passphrase.
+type SSHGenkeyData struct {
+	// A warning that the private key has no passphrase.
+	Warnings string `json:"warnings"`
+}
+
 // GetPort calls the UAPI function `SSH::get_port` — Return SSH port
 //
 // This function retrieves the server's SSH port.
@@ -49,4 +245,104 @@ type SSHGetShellData struct {
 
 	// The cPanel account's shell path.
 	Shell string `json:"shell"`
+}
+
+// SSHListkeysArgs are the parameters of the UAPI function `SSH::listkeys`.
+type SSHListkeysArgs struct {
+	// The file name of one key to list, in the account's `~/.ssh` directory. If you do not use this parameter, the function lists every key of the requested kind.
+	//
+	// **Note:**
+	//
+	// If this value ends in `.pub` and you do not use the `pub` parameter, the function lists public keys.
+	Keys *string `cpanel:"keys,omitempty"`
+
+	// Whether to list the public keys. This parameter has the same effect as setting the `types` parameter to `pub`.
+	//
+	// * `1` - List the public keys.
+	// * `0` - Use the `types` parameter's value.
+	//
+	// Possible values: `0`, `1`.
+	//
+	// Defaults to `0`.
+	Pub *int64 `cpanel:"pub,omitempty"`
+
+	// The kind of key to list. Setting the `pub` parameter to `1` has the same effect as setting this parameter to `pub`. If the `keys` parameter's value ends in `.pub` and you do not use the `pub` parameter, the function lists public keys.
+	//
+	// * `pub` - Public keys.
+	// * `priv` - Private keys.
+	//
+	// Possible values: `pub`, `priv`.
+	//
+	// Defaults to `priv`.
+	Types *string `cpanel:"types,omitempty"`
+
+	// Extra carries any additional arguments (e.g. UAPI/WHM meta arguments such as api.filter.*, api.sort.*, api.paginate.*).
+	Extra cpanel.Args `cpanel:"-"`
+}
+
+// Listkeys calls the UAPI function `SSH::listkeys` — Return the account's SSH keys
+//
+// This function lists either the public keys or the private keys in the account's `~/.ssh` directory. For a public key, it also returns whether the key is authorized for SSH login. It returns each key's name and file, never the key's text. To read a key, use UAPI's `SSH::fetchkey` function.
+//
+// This function replaces API 2's `SSH::listkeys` function and runs the same code. When you call it, the system runs the hooks registered on both the `UAPI::SSH::listkeys` and the `Api2::SSH::listkeys` events, so an existing API 2 hook keeps working.
+//
+// **Note:**
+//
+// * The account must have the *SSH Access* (`ssh`) feature.
+// * This function is available in demo mode.
+//
+// Available since cPanel & WHM version cPanel 140.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/cpanel.openapi/ssh/ssh-listkeys.md
+func (c *SSHClient) Listkeys(ctx context.Context, args *SSHListkeysArgs) (*cpanel.UAPIResult[[]SSHListkeysDataItem], error) {
+	return cpanel.UAPICall[[]SSHListkeysDataItem](ctx, c.c, http.MethodGet, "SSH", "listkeys", args)
+}
+
+// SSHListkeysDataItem is a generated payload type.
+type SSHListkeysDataItem struct {
+	// Whether the public key is authorized for SSH login.
+	//
+	// * `1` - Authorized.
+	// * A string - Authorized, with the options in the key's `authorized_keys` line.
+	// * `0` - Not authorized.
+	//
+	// For a private key, this value is `null`.
+	Auth any `json:"auth"`
+
+	// The action that toggles the public key's authorization.
+	//
+	// * `Authorize` - The key is not authorized yet.
+	// * `Deauthorize` - The key is authorized.
+	// * `0` - A private key.
+	AuthAction any `json:"authaction"`
+
+	// The public key's authorization status.
+	//
+	// * `authorized`
+	// * `not authorized`
+	// * `0` - A private key.
+	AuthStatus any `json:"authstatus"`
+
+	// The Unix time when the key file's contents, permissions, or ownership last changed.
+	Ctime int64 `json:"ctime"`
+
+	// The key file's absolute path.
+	File string `json:"file"`
+
+	// Whether a public key file exists for the private key.
+	//
+	// * `1` - It exists.
+	// * `0` - It does not exist, or the key is a public key.
+	//
+	// Possible values: `0`, `1`.
+	Haspub int64 `json:"haspub"`
+
+	// The key file's name in the `~/.ssh` directory.
+	Key string `json:"key"`
+
+	// The Unix time when the key file's contents last changed.
+	Mtime int64 `json:"mtime"`
+
+	// The key file's name without the `.pub` extension. Pass this value to the `name` parameter of UAPI's `SSH::fetchkey` and `SSH::delkey` functions. To use a public key, also set the `pub` parameter of those functions to `1`.
+	Name string `json:"name"`
 }

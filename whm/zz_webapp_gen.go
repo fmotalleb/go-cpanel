@@ -159,6 +159,270 @@ type GetHealthSettingsData struct {
 	SweepInterval int64 `json:"sweep_interval"`
 }
 
+// GetRuntimeVersions calls the WHM API 1 function `get_runtime_versions` — Return web application runtime versions
+//
+// This function returns the versions that each runtime supports. It also returns which versions new applications may use, and which one they get by default.
+//
+// If the stored settings are missing, unreadable, or invalid, or turn off every version, the system ignores them and allows every version. When they turn off every version, the response also includes a warning.
+//
+// Available since cPanel & WHM version 11.138.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/whm.openapi/web-apps/webapp-get_runtime_versions.md
+func (c *Client) GetRuntimeVersions(ctx context.Context, extra ...cpanel.Args) (*cpanel.WHMResult[map[string]GetRuntimeVersionsDataValue], error) {
+	return cpanel.WHMCall[map[string]GetRuntimeVersionsDataValue](ctx, c.c, http.MethodGet, "get_runtime_versions", cpanel.CombineArgs(extra...))
+}
+
+// The details of one version.
+type GetRuntimeVersionsDataValueTagsValue struct {
+	// Whether new applications may use this version.
+	//
+	// * `1` — New applications may use this version.
+	// * `0` — New applications may **not** use this version.
+	//
+	// Possible values: `0`, `1`.
+	Allowed int64 `json:"allowed"`
+
+	// The container image for this version.
+	Image string `json:"image"`
+}
+
+// The details of one runtime.
+type GetRuntimeVersionsDataValue struct {
+	// The runtime's default version for new applications, before any administrator setting.
+	AdapterDefaultTag string `json:"adapter_default_tag"`
+
+	// The default the administrator stored, or an empty string
+	// when none is. It is reported whether or not it is in
+	// force: a stored default that is no longer allowed is
+	// reported here, and `default_tag` says which version a new
+	// application gets instead. An empty string means the
+	// runtime's own default applies.
+	ConfiguredDefaultTag string `json:"configured_default_tag"`
+
+	// The runtime version that new applications get. This value is the first allowed version in the following order: the administrator's default, the runtime's default, or other versions in the runtime's own order.
+	DefaultTag string `json:"default_tag"`
+
+	// The name of the runtime.
+	DisplayName string `json:"display_name"`
+
+	// Every version the runtime supports, including versions that are not allowed. Each key is a version.
+	Tags map[string]GetRuntimeVersionsDataValueTagsValue `json:"tags"`
+}
+
+// ListArgs are the parameters of the WHM API 1 function `list`.
+type ListArgs struct {
+	// Report only this account.
+	User *string `cpanel:"user,omitempty"`
+
+	// Extra carries any additional arguments (e.g. UAPI/WHM meta arguments such as api.filter.*, api.sort.*, api.paginate.*).
+	Extra cpanel.Args `cpanel:"-"`
+}
+
+// List calls the WHM API 1 function `list` — List the accounts with web apps
+//
+// This function lists every account with a deployed web application:
+// what each one runs, how many applications it has against its limit,
+// and which applications run a version the server no longer offers.
+//
+// An account is listed when it owns a web application container. An
+// account whose applications are only staged, and have never been
+// deployed, is not listed.
+//
+// Nothing here asks the container runtime, so the call stays cheap
+// however many accounts there are: the health state is what the last
+// scheduled health check found, and the running version is read from
+// the container's registered image.
+//
+// An account whose applications could not be read is named in
+// `metadata.output.warnings` and left out, rather than failing the
+// whole list.
+//
+// Available since cPanel & WHM version 11.138.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/whm.openapi/web-apps/webapp-list.md
+func (c *Client) List(ctx context.Context, args *ListArgs) (*cpanel.WHMResult[ListData], error) {
+	return cpanel.WHMCall[ListData](ctx, c.c, http.MethodGet, "list", args)
+}
+
+// StatusApp is a generated payload type.
+type StatusApp struct {
+	// The application's CPU limit.
+	CPU *float64 `json:"cpu"`
+
+	// When the application was last deployed, in ISO 8601 format, or `null` if no deploy is on record.
+	DeployedAt *string `json:"deployed_at"`
+
+	// The domain the application is bound to.
+	Domain string `json:"domain"`
+
+	// What the last scheduled health check found, or `null` before one has.
+	//
+	// Possible values: `healthy`, `stopped`, `pending`, `recovering`, `needs_attention`, `unreachable`, `unknown`.
+	HealthState *string `json:"health_state"`
+
+	// The application's hard memory limit, in MiB.
+	MemoryMb *int64 `json:"memory_mb"`
+
+	// The peak memory the last health check read, in bytes, or `null` when it could not read one.
+	MemoryPeakBytes *int64 `json:"memory_peak_bytes"`
+
+	// The application's name (slug).
+	Name string `json:"name"`
+
+	// The out-of-memory kills the last health check read, or `null` when it could not read them.
+	OomKills *int64 `json:"oom_kills"`
+
+	// The version the application's container runs, read from its image, or `null` when no container is registered. A changed version applies only when the container is recreated, so this can differ from `runtime_tag`.
+	RunningTag *string `json:"running_tag"`
+
+	// The runtime ID.
+	Runtime string `json:"runtime"`
+
+	// The runtime's display name, or `null` for a runtime the server no longer supports.
+	RuntimeDisplayName *string `json:"runtime_display_name"`
+
+	// The version the application is configured to run.
+	RuntimeTag string `json:"runtime_tag"`
+
+	// The application's soft memory limit, in MiB.
+	SoftMemoryMb *int64 `json:"soft_memory_mb"`
+
+	// The application's state now, which `apps_by_state` counts. It is `stopped` when the account has stopped the application, and otherwise `health_state`, or `unchecked` when there is no check yet or the application has been started since one found it stopped.
+	//
+	// Possible values: `healthy`, `stopped`, `pending`, `recovering`, `needs_attention`, `unreachable`, `unknown`, `unchecked`.
+	State string `json:"state"`
+
+	// The application's lifecycle status.
+	Status string `json:"status"`
+
+	// Whether `running_tag` is still offered:
+	//
+	// * `allowed` - The server offers it.
+	// * `disallowed` - The runtime supports it, but the administrator has turned it off.
+	// * `unsupported` - The runtime no longer supports it.
+	// * `unknown` - There is no running version to judge.
+	//
+	// Possible values: `allowed`, `disallowed`, `unsupported`, `unknown`.
+	TagStatus string `json:"tag_status"`
+}
+
+// The account's effective limits. Only `max_apps` until resource allocations are tracked.
+type ListDataAccountsItemLimits struct {
+	// CPUs.
+	CPU float64 `json:"cpu"`
+
+	// The most applications the account may own.
+	MaxApps int64 `json:"max_apps"`
+
+	// Hard memory, in MiB.
+	MemoryMb int64 `json:"memory_mb"`
+
+	// Soft memory, in MiB.
+	SoftMemoryMb int64 `json:"soft_memory_mb"`
+}
+
+// How far `usage` exceeds each limit, zero when it does not. `null` when `usage` is.
+type ListDataAccountsItemOverage struct {
+	// CPUs.
+	CPU float64 `json:"cpu"`
+
+	// Hard memory, in MiB.
+	MemoryMb int64 `json:"memory_mb"`
+
+	// Soft memory, in MiB.
+	SoftMemoryMb int64 `json:"soft_memory_mb"`
+}
+
+// The sum of the applications' configured settings,
+// not measured consumption.
+//
+// `null` while resource allocations are not tracked.
+type ListDataAccountsItemUsage struct {
+	// CPUs.
+	CPU float64 `json:"cpu"`
+
+	// Hard memory, in MiB.
+	MemoryMb int64 `json:"memory_mb"`
+
+	// Soft memory, in MiB.
+	SoftMemoryMb int64 `json:"soft_memory_mb"`
+}
+
+// ListDataAccountsItem is a generated payload type.
+type ListDataAccountsItem struct {
+	// The account's applications, sorted by name. Each one counts toward `max_apps`.
+	Apps []StatusApp `json:"apps"`
+
+	// How many applications use each runtime, keyed by runtime ID.
+	AppsByRuntime map[string]int64 `json:"apps_by_runtime"`
+
+	// How many listed applications are in each `state`.
+	AppsByState map[string]int64 `json:"apps_by_state"`
+
+	// How many applications count toward the account's `max_apps`. This includes a registry entry with no name, which is not listed in `apps` and is named in `metadata.output.warnings` instead.
+	AppsTotal int64 `json:"apps_total"`
+
+	// How many applications run a version that is `unsupported` or `disallowed`.
+	FlaggedApps int64 `json:"flagged_apps"`
+
+	// The account's effective limits. Only `max_apps` until resource allocations are tracked.
+	Limits ListDataAccountsItemLimits `json:"limits"`
+
+	// How far `usage` exceeds each limit, zero when it does not. `null` when `usage` is.
+	Overage ListDataAccountsItemOverage `json:"overage"`
+
+	// The sum of the applications' configured settings,
+	// not measured consumption.
+	//
+	// `null` while resource allocations are not tracked.
+	Usage ListDataAccountsItemUsage `json:"usage"`
+
+	// The account name.
+	User string `json:"user"`
+}
+
+// The figures for the whole server.
+type ListDataTotals struct {
+	// How many accounts are listed.
+	Accounts int64 `json:"accounts"`
+
+	// How many applications are listed.
+	Apps int64 `json:"apps"`
+
+	// How many applications use each runtime.
+	ByRuntime map[string]int64 `json:"by_runtime"`
+
+	// How many applications run a version that is `unsupported` or `disallowed`.
+	FlaggedApps int64 `json:"flagged_apps"`
+}
+
+// ListDataVersionsValue is a generated payload type.
+type ListDataVersionsValue struct {
+	// The versions the server offers to new applications.
+	Allowed []string `json:"allowed"`
+
+	// The version a new application gets.
+	DefaultTag string `json:"default_tag"`
+
+	// The runtime's display name.
+	DisplayName string `json:"display_name"`
+
+	// The versions the runtime supports at all.
+	Supported []string `json:"supported"`
+}
+
+// ListData is a generated payload type.
+type ListData struct {
+	// The accounts with deployed web applications, sorted by name.
+	Accounts []ListDataAccountsItem `json:"accounts"`
+
+	// The figures for the whole server.
+	Totals ListDataTotals `json:"totals"`
+
+	// The versions each runtime enabled on the server, or in use on it, offers, keyed by runtime ID.
+	Versions map[string]ListDataVersionsValue `json:"versions"`
+}
+
 // SetHealthSettingsArgs are the parameters of the WHM API 1 function `set_health_settings`.
 type SetHealthSettingsArgs struct {
 	// Whether the scheduled health check may take action on an
@@ -255,4 +519,84 @@ type SetHealthSettingsData struct {
 	// silently ignored. Raising it is how a busy server
 	// checks less often.
 	SweepInterval int64 `json:"sweep_interval"`
+}
+
+// SetRuntimeVersionsArgs are the parameters of the WHM API 1 function `set_runtime_versions`.
+type SetRuntimeVersionsArgs struct {
+	// The ID of the runtime to change. The call fails if the server does not support this runtime.
+	//
+	// This parameter is required.
+	Runtime string `cpanel:"runtime"`
+
+	// The version that new applications get by default. The function replaces the current default with the version that you pass in this parameter.
+	//
+	// **Note:**
+	//
+	// * To clear the default so the runtime's own default applies, pass an empty value.
+	// * If you do **not** use this parameter, the function keeps the current default.
+	Default2 *string `cpanel:"default,omitempty"`
+
+	// A version to turn off for new applications. The function replaces the current list with the versions that you pass in this parameter.
+	//
+	// **Note:**
+	//
+	// * To turn off multiple versions, duplicate or increment the parameter name.
+	// * To clear the list, pass an empty value.
+	// * If you do **not** use this parameter, the function keeps the current list.
+	DIsAllowed []string `cpanel:"disallowed,omitempty"`
+
+	// Extra carries any additional arguments (e.g. UAPI/WHM meta arguments such as api.filter.*, api.sort.*, api.paginate.*).
+	Extra cpanel.Args `cpanel:"-"`
+}
+
+// SetRuntimeVersions calls the WHM API 1 function `set_runtime_versions` — Update web application runtime versions
+//
+// This function updates which versions of a runtime new applications may use. It also updates which one they get by default.
+//
+// The system never changes an existing application or its container. If the call fails, the system keeps the current settings.
+//
+// The call fails if it would leave the runtime with no allowed version, would turn off the default, or names a version that the runtime does not support. To turn off the current default, pass a different `default` value in the same call.
+//
+// Available since cPanel & WHM version 11.138.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/whm.openapi/web-apps/webapp-set_runtime_versions.md
+func (c *Client) SetRuntimeVersions(ctx context.Context, args *SetRuntimeVersionsArgs) (*cpanel.WHMResult[map[string]SetRuntimeVersionsDataValue], error) {
+	return cpanel.WHMCall[map[string]SetRuntimeVersionsDataValue](ctx, c.c, http.MethodGet, "set_runtime_versions", args)
+}
+
+// The details of one version.
+type SetRuntimeVersionsDataValueTagsValue struct {
+	// Whether new applications may use this version.
+	//
+	// * `1` — New applications may use this version.
+	// * `0` — New applications may **not** use this version.
+	//
+	// Possible values: `0`, `1`.
+	Allowed int64 `json:"allowed"`
+
+	// The container image for this version.
+	Image string `json:"image"`
+}
+
+// The details of one runtime.
+type SetRuntimeVersionsDataValue struct {
+	// The runtime's default version for new applications, before any administrator setting.
+	AdapterDefaultTag string `json:"adapter_default_tag"`
+
+	// The default the administrator stored, or an empty string
+	// when none is. It is reported whether or not it is in
+	// force: a stored default that is no longer allowed is
+	// reported here, and `default_tag` says which version a new
+	// application gets instead. An empty string means the
+	// runtime's own default applies.
+	ConfiguredDefaultTag string `json:"configured_default_tag"`
+
+	// The runtime version that new applications get. This value is the first allowed version in the following order: the administrator's default, the runtime's default, or other versions in the runtime's own order.
+	DefaultTag string `json:"default_tag"`
+
+	// The name of the runtime.
+	DisplayName string `json:"display_name"`
+
+	// Every version the runtime supports, including versions that are not allowed. Each key is a version.
+	Tags map[string]SetRuntimeVersionsDataValueTagsValue `json:"tags"`
 }

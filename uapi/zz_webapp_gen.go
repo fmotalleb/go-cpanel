@@ -26,10 +26,9 @@ type WebAppConfigureArgs struct {
 	// Pass an empty value to reset the root back to the source top.
 	//
 	// Changing this value re-runs the preflight against the new root,
-	// which re-detects the application's `framework` and `category` and
-	// re-seeds the suggested build defaults (any value you pass explicitly
-	// in the same call takes precedence). When it changes, the response
-	// also ca …
+	// which re-detects the application's `framework`, `category`, and
+	// `package_manager` and re-seeds the suggested build defaults (any value you pass explicitly
+	// in the same call takes precedence). It discards a pac …
 	Appdir *string `cpanel:"appdir,omitempty"`
 
 	// Whether the scheduled health check may act on this application.
@@ -51,18 +50,29 @@ type WebAppConfigureArgs struct {
 
 	// The application's database action.
 	//
-	// * `create` — Provisions a new MySQL database and user, named from
-	//   the application's slug.
-	// * `link` — Attaches an existing, account-owned database (see
-	//   `db_name`) by creating a new, dedicated MySQL user for it,
-	//   granted `ALL PRIVILEGES` on the database — never by reusing an
-	//   existing user, since MySQL keeps no retrievable password for one.
-	// * `remove` — Clears the application's `db` record, and deletes the
-	//   **database** and its user if it was `create`d, o …
+	// * `create` — Provisions a new database and user, named from the
+	//   application's slug, on the engine chosen by `db_engine`. The
+	//   user has the database's name for MySQL; PostgreSQL refuses a
+	//   user named like its database, so its user is the database's name
+	//   followed by `_user`. If the account already has a database of
+	//   that name on the engine, the call fails with a `database_exists`
+	//   `error_category` and creates nothing.
+	// * `link` — Attaches an existing, acc …
 	DB *string `cpanel:"db,omitempty"`
 
-	// The existing, account-owned database to attach. Required when `db`
-	// is `link`; ignored (and omittable) otherwise.
+	// The database engine for `create` and `link`. When omitted it is
+	// `mysql`.
+	//
+	// Each engine needs the account's matching feature and the server's
+	// client role (see `db`), and its server must be installed and
+	// running. PostgreSQL also needs the server's socket in
+	// `/var/run/postgresql`, which is how a web application's container
+	// reaches it. Otherwise the call fails and changes nothing. …
+	DBEngine *string `cpanel:"db_engine,omitempty"`
+
+	// The existing, account-owned database to attach, on the engine
+	// `db_engine` names. Required when `db` is `link`; ignored (and
+	// omittable) otherwise.
 	DBName *string `cpanel:"db_name,omitempty"`
 
 	// The name (slug) used to name the deployment. When omitted, the
@@ -113,7 +123,21 @@ type WebAppConfigureArgs struct {
 	// The directory, relative to the application root, that the build writes its output to.
 	OutputDir *string `cpanel:"output_dir,omitempty"`
 
-	// The runtime version tag to run the application under. Use `WebApp::get_available` to list the valid tags.
+	// The package manager that the deploy uses to install dependencies and run scripts. Use UAPI's `WebApp::get_available` function to list the managers that each runtime version offers.
+	//
+	// **Notes:**
+	//
+	// * The function fails if the system does not offer either the manager for the application's runtime version or the `runtime_tag` that you pass in the same call.
+	// * The deploy keeps the manager that you choose, even if a later redeploy's source names a different one. The deploy log says when that happens.
+	// * …
+	PackageManager *string `cpanel:"package_manager,omitempty"`
+
+	// The runtime version tag to run the application under. Use UAPI's `WebApp::get_available` function to list the versions that new applications may use.
+	//
+	// **Note:**
+	//
+	// * The function fails if you pass a version that is turned off, unless the application already uses that version.
+	// * UAPI's `WebApp::deploy` and `WebApp::redeploy` functions do not check this restriction.
 	RuntimeTag *string `cpanel:"runtime_tag,omitempty"`
 
 	// The command that starts the application's server process. Only
@@ -165,14 +189,32 @@ func (c *WebAppClient) Configure(ctx context.Context, args *WebAppConfigureArgs)
 
 // The application's linked database, or `null` if none is configured.
 type WebAppConfigureDataDB struct {
+	// The database engine.
+	//
+	// * `mysql` — A MySQL or MariaDB database.
+	// * `postgresql` — A PostgreSQL database.
+	//
+	// A database configured before engines were reported is
+	// always `mysql`.
+	//
+	// Possible values: `mysql`, `postgresql`.
+	Engine string `json:"engine"`
+
 	// The environment variable names the database's
 	// connection details are injected under, directly
 	// into the deployed container's environment. These
 	// are not part of this application's own `env`
-	// field, and are never echoed back by any call.
+	// field, and are never echoed back by any call. A
+	// PostgreSQL database adds `DATABASE_URL`, a connection
+	// URL built from the others with the user and password
+	// URL-encoded and the socket directory as its `host`
+	// parame …
 	EnvKeys []string `json:"env_keys"`
 
-	// The database server hostname.
+	// The database server hostname. For PostgreSQL this is the absolute path of the
+	// directory holding the server's socket (`/var/run/postgresql`), which is
+	// mounted into the application's container on every server. It is what the
+	// application receives as `DB_HOST`.
 	Host string `json:"host"`
 
 	// The database name.
@@ -420,7 +462,8 @@ type WebAppConfigureData struct {
 	Name string `json:"name"`
 
 	// The package manager the deploy uses to install
-	// dependencies and run scripts. It is detected from
+	// dependencies and run scripts. The deploy either chooses the manager
+	// with `WebApp::configure` or detects it from
 	// the source's `packageManager` field, a lockfile, or
 	// the default (`npm`).
 	//
@@ -429,6 +472,13 @@ type WebAppConfigureData struct {
 
 	// The application's runtime identifier.
 	Runtime string `json:"runtime"`
+
+	// The Node.js version range for which the application's own
+	// `package.json` asks in `engines.node`, as written.
+	// `null` when it asks for none. npm and
+	// pnpm ignore this value, and Yarn 1 refuses to install when the
+	// version that the deploy uses falls outside the range.
+	RuntimeRange *string `json:"runtime_range"`
 
 	// The runtime version tag.
 	RuntimeTag string `json:"runtime_tag"`
@@ -997,10 +1047,9 @@ type WebAppFetchLogsData struct {
 
 // GetAvailable calls the UAPI function `WebApp::get_available` — List available application runtimes and limits.
 //
-// This function returns the account's application capacity: the
-// account-wide application pool, and — per App Type enabled on the
-// server — the runtime's supported version tags and their package
-// managers and the account's current per-type usage.
+// This function returns the account's application capacity. It also returns the runtimes enabled on the server, the versions that new applications may use for each one, and which one they get by default.
+//
+// An application that already uses a version that is now turned off keeps it.
 //
 // Call this function first to determine what kinds of applications the
 // account can deploy.
@@ -1041,13 +1090,17 @@ type WebAppGetAvailableDataRuntimesValue struct {
 	// The account's current applications of this App Type.
 	Apps WebAppGetAvailableDataRuntimesValueApps `json:"apps"`
 
-	// The runtime version tag used when the caller does not choose one.
+	// The runtime version that new applications get. This value is the first allowed version in the following order: the administrator's default, the runtime's default, or other versions in the runtime's own order.
 	DefaultTag string `json:"default_tag"`
 
 	// The runtime's human-readable name.
 	DisplayName string `json:"display_name"`
 
-	// The runtime version tags available on the server, keyed by tag id, each mapping to its available package managers.
+	// The versions that new applications may use. Each key is a version. Each value lists the package managers for that version.
+	//
+	// **Note:**
+	//
+	// The function omits versions that are turned off.
 	Tags map[string][]string `json:"tags"`
 }
 
@@ -1131,15 +1184,32 @@ func (c *WebAppClient) List(ctx context.Context, extra ...cpanel.Args) (*cpanel.
 
 // The application's linked database, or `null` if none is configured.
 type WebAppListDataItemDB struct {
+	// The database engine.
+	//
+	// * `mysql` — A MySQL or MariaDB database.
+	// * `postgresql` — A PostgreSQL database.
+	//
+	// A database configured before engines were reported is
+	// always `mysql`.
+	//
+	// Possible values: `mysql`, `postgresql`.
+	Engine string `json:"engine"`
+
 	// The environment variable names the database's
 	// connection details are injected under, directly
 	// into the deployed container's environment.
 	// These are not part of this application's own
 	// `env` field, and are never echoed back by any
-	// call.
+	// call. A PostgreSQL database adds `DATABASE_URL`,
+	// a connection URL built from the others with the
+	// user and password URL-encoded and the socket
+	// directory as its `host` parame …
 	EnvKeys []string `json:"env_keys"`
 
-	// The database server hostname.
+	// The database server hostname. For PostgreSQL this is the absolute path of the
+	// directory holding the server's socket (`/var/run/postgresql`), which is
+	// mounted into the application's container on every server. It is what the
+	// application receives as `DB_HOST`.
 	Host string `json:"host"`
 
 	// The database name.
@@ -1231,6 +1301,20 @@ type WebAppListDataItemHealth struct {
 	State string `json:"state"`
 }
 
+// The Node.js version range that the deploy refused. Present only when `error_reason` is `engine_mismatch`. Yarn 1 raises this when a package's `engines.node` excludes the Node.js version that the deploy used. npm and pnpm install anyway.
+type WebAppListDataItemLastDeployRuntimeRequirement struct {
+	// `1` when the application's own `package.json` declares the range, `0` when a dependency declares it.
+	//
+	// Possible values: `0`, `1`.
+	FromApp int64 `json:"from_app"`
+
+	// The dependency that declares the range. Present only when `from_app` is `0`.
+	Package2 string `json:"package"`
+
+	// The Node.js version range, as the application wrote it when `from_app` is `1`.
+	Range2 string `json:"range"`
+}
+
 // Information about the most recent deploy, or `null` if the application has never deployed.
 type WebAppListDataItemLastDeploy struct {
 	// The unique identifier of the deploy.
@@ -1247,13 +1331,16 @@ type WebAppListDataItemLastDeploy struct {
 	// Possible values: `source`, `pull`, `provision`, `build`, `output`, `config_sync`, `recreate`, `start`, `listen`, `internal`.
 	ErrorPhase string `json:"error_phase"`
 
-	// What went wrong within the failed phase, for example `oom_suspected`, `timeout`, `nonzero_exit`, `toolchain_missing`, `disk_quota`, `image_pull`, `ea_podman_missing`, `session`, `create_failed`, `not_listening` or `worker_exception`. The set can grow; treat an unrecognized value as unknown.
+	// What went wrong within the failed phase, for example `oom_suspected`, `timeout`, `nonzero_exit`, `toolchain_missing`, `engine_mismatch`, `disk_quota`, `image_pull`, `ea_podman_missing`, `session`, `create_failed`, `not_listening` or `worker_exception`. The set can grow; treat an unrecognized value as unknown.
 	ErrorReason string `json:"error_reason"`
 
 	// The result of the deploy.
 	//
 	// Possible values: `success`, `failed`.
 	Result string `json:"result"`
+
+	// The Node.js version range that the deploy refused. Present only when `error_reason` is `engine_mismatch`. Yarn 1 raises this when a package's `engines.node` excludes the Node.js version that the deploy used. npm and pnpm install anyway.
+	RuntimeRequirement WebAppListDataItemLastDeployRuntimeRequirement `json:"runtime_requirement"`
 
 	// When the deploy finished, in ISO 8601 format.
 	Timestamp string `json:"timestamp"`
@@ -1373,15 +1460,23 @@ type WebAppListDataItem struct {
 	Name string `json:"name"`
 
 	// The package manager the deploy uses to install
-	// dependencies and run scripts. It is detected from
-	// the source's `packageManager` field, a lockfile,
-	// or the default (`npm`).
+	// dependencies and run scripts. The deploy either chooses
+	// the manager with `WebApp::configure`, or detects it from
+	// the source's `packageManager` field, a lockfile, or
+	// the default (`npm`).
 	//
 	// Possible values: `npm`, `yarn`, `pnpm`, `bun`.
 	PackageManager string `json:"package_manager"`
 
 	// The application's runtime identifier.
 	Runtime string `json:"runtime"`
+
+	// The Node.js version range for which the application's own
+	// `package.json` asks in `engines.node`, as written.
+	// `null` when it asks for none. npm and
+	// pnpm ignore this value, and Yarn 1 refuses to install when the
+	// version that the deploy uses falls outside the range.
+	RuntimeRange *string `json:"runtime_range"`
 
 	// The runtime version tag.
 	RuntimeTag string `json:"runtime_tag"`
@@ -1747,14 +1842,32 @@ func (c *WebAppClient) Stage(ctx context.Context, args *WebAppStageArgs) (*cpane
 
 // The application's linked database, or `null` if none is configured. `null` for a newly staged app — a database is attached later via `configure` — but re-staging an existing, not-yet-deployed application preserves its existing database attachment.
 type WebAppStageDataDB struct {
+	// The database engine.
+	//
+	// * `mysql` — A MySQL or MariaDB database.
+	// * `postgresql` — A PostgreSQL database.
+	//
+	// A database configured before engines were reported is
+	// always `mysql`.
+	//
+	// Possible values: `mysql`, `postgresql`.
+	Engine string `json:"engine"`
+
 	// The environment variable names the database's
 	// connection details are injected under, directly
 	// into the deployed container's environment. These
 	// are not part of this application's own `env`
-	// field, and are never echoed back by any call.
+	// field, and are never echoed back by any call. A
+	// PostgreSQL database adds `DATABASE_URL`, a connection
+	// URL built from the others with the user and password
+	// URL-encoded and the socket directory as its `host`
+	// parame …
 	EnvKeys []string `json:"env_keys"`
 
-	// The database server hostname.
+	// The database server hostname. For PostgreSQL this is the absolute path of the
+	// directory holding the server's socket (`/var/run/postgresql`), which is
+	// mounted into the application's container on every server. It is what the
+	// application receives as `DB_HOST`.
 	Host string `json:"host"`
 
 	// The database name.
@@ -1783,7 +1896,7 @@ type WebAppStageDataDefaults struct {
 	// The suggested build output directory, or `null` if not applicable.
 	OutputDir *string `json:"output_dir"`
 
-	// The suggested runtime version tag.
+	// The suggested runtime version tag. This value is the version that new applications get by default.
 	RuntimeTag string `json:"runtime_tag"`
 
 	// The suggested startup command, or `null` for `static` applications.
@@ -1989,7 +2102,8 @@ type WebAppStageData struct {
 	Name string `json:"name"`
 
 	// The package manager the deploy uses to install
-	// dependencies and run scripts. It is detected from
+	// dependencies and run scripts. The deploy either chooses the manager
+	// with `WebApp::configure`, or detects it from
 	// the source's `packageManager` field, a lockfile, or
 	// the default (`npm`).
 	//
@@ -1999,7 +2113,14 @@ type WebAppStageData struct {
 	// The application's runtime identifier.
 	Runtime string `json:"runtime"`
 
-	// The runtime version tag.
+	// The Node.js version range for which the application's own
+	// `package.json` asks in `engines.node`, as written.
+	// `null` when it asks for none. npm and
+	// pnpm ignore this value, and Yarn 1 refuses to install when the
+	// version that the deploy uses falls outside the range.
+	RuntimeRange *string `json:"runtime_range"`
+
+	// The runtime version tag. When the function stages the application, it sets this value to the version that new applications get by default.
 	RuntimeTag string `json:"runtime_tag"`
 
 	// The application's source information.
@@ -2155,7 +2276,7 @@ type WebAppStage2DataDefaults struct {
 	// The suggested build output directory, or `null` if not applicable.
 	OutputDir *string `json:"output_dir"`
 
-	// The suggested runtime version tag.
+	// The suggested runtime version tag. This value is the version that new applications get by default.
 	RuntimeTag string `json:"runtime_tag"`
 
 	// The suggested startup command, or `null` for `static` applications.
@@ -2280,7 +2401,8 @@ type WebAppStage2Data struct {
 	Name string `json:"name"`
 
 	// The package manager the deploy uses to install
-	// dependencies and run scripts. It is detected from
+	// dependencies and run scripts. The deploy either chooses the manager
+	// with `WebApp::configure` or detects it from
 	// the source's `packageManager` field, a lockfile, or
 	// the default (`npm`).
 	//
@@ -2290,7 +2412,14 @@ type WebAppStage2Data struct {
 	// The application's runtime identifier.
 	Runtime string `json:"runtime"`
 
-	// The runtime version tag.
+	// The Node.js version range for which the application's own
+	// `package.json` asks in `engines.node`, as written.
+	// `null` when it asks for none. npm and
+	// pnpm ignore this value, and Yarn 1 refuses to install when the
+	// version that the deploy uses falls outside the range.
+	RuntimeRange *string `json:"runtime_range"`
+
+	// The runtime version tag. When the function stages the application, it sets this value to the version that new applications get by default.
 	RuntimeTag string `json:"runtime_tag"`
 
 	// The application's source information.

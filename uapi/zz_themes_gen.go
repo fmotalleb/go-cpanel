@@ -12,6 +12,21 @@ import (
 	cpanel "github.com/fmotalleb/go-cpanel"
 )
 
+// GetDefaultTheme calls the UAPI function `Themes::get_default_theme` — Return default theme
+//
+// This function returns the default theme for the cPanel interface.
+//
+// **Note:**
+//
+//	This function returns the `DEFMOD` theme from the `/etc/wwwacct.conf` file when cPanel can use that theme for the cPanel interface. If `DEFMOD` is unset or names a theme that cPanel cannot use, the system ignores it and this function returns `jupiter`. To list the themes on the server, use UAPI's `Themes::list` function.
+//
+// Available since cPanel & WHM version cPanel 138.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/cpanel.openapi/theme-settings/themes-get_default_theme.md
+func (c *ThemesClient) GetDefaultTheme(ctx context.Context, extra ...cpanel.Args) (*cpanel.UAPIResult[string], error) {
+	return cpanel.UAPICall[string](ctx, c.c, http.MethodGet, "Themes", "get_default_theme", cpanel.CombineArgs(extra...))
+}
+
 // GetThemeBase calls the UAPI function `Themes::get_theme_base` — Return current theme
 //
 // This function is deprecated and does not return useful output.

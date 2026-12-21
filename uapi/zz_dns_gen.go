@@ -30,13 +30,30 @@ type DNSEnsureDomainsResideOnlyLocallyArgs struct {
 
 // EnsureDomainsResideOnlyLocally calls the UAPI function `DNS::ensure_domains_reside_only_locally` — Return whether domains only resolve locally
 //
-// This function indicates whether the account's domains resolve exclusively to this server.
+// This function checks whether the account's domains resolve to this server.
+// For nonlocal IPv4 answers, it also attempts HTTP file validation through
+// the domain. A successful HTTP check confirms that the domain can retrieve
+// a temporary file from the account's document root. This does not mean
+// that the DNS addresses resolve locally.
+//
+// HTTP validation runs as the account user and removes its temporary file
+// when complete. Read-only tokens and demo accounts perform DNS checks only.
+// Wildcard domains are not eligible for HTTP validation. Unregistered
+// domains, missing IPv4 records, and failed or unavailable checks retain
+// the original DNS error.
+//
+// HTTP validation starts after every domain has been resolved. A 20-second
+// HTTP budget is divided equally across the domains that need it and both
+// address families, so every eligible domain receives an attempt. Domains
+// that resolve locally take no share of the budget. Initial DNS lookups
+// and local file operations are outside this budget, so it is not an
+// overall request deadline.
 //
 // Available since cPanel & WHM version cPanel 56.
 //
 // Documentation: https://api.docs.cpanel.net/specifications/cpanel.openapi/dns-information/dns-ensure_domains_reside_only_locally.md
-func (c *DNSClient) EnsureDomainsResideOnlyLocally(ctx context.Context, args *DNSEnsureDomainsResideOnlyLocallyArgs) (*cpanel.UAPIResult[[]string], error) {
-	return cpanel.UAPICall[[]string](ctx, c.c, http.MethodGet, "DNS", "ensure_domains_reside_only_locally", args)
+func (c *DNSClient) EnsureDomainsResideOnlyLocally(ctx context.Context, args *DNSEnsureDomainsResideOnlyLocallyArgs) (*cpanel.UAPIResult[[]*string], error) {
+	return cpanel.UAPICall[[]*string](ctx, c.c, http.MethodGet, "DNS", "ensure_domains_reside_only_locally", args)
 }
 
 // DNSEnsureDomainsUseRecognizedNameserversArgs are the parameters of the UAPI function `DNS::ensure_domains_use_recognized_nameservers`.

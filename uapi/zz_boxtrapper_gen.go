@@ -725,6 +725,54 @@ type BoxTrapperIgnoreMessagesDataItem struct {
 	Warning int64 `json:"warning"`
 }
 
+// BoxTrapperListAccountsArgs are the parameters of the UAPI function `BoxTrapper::list_accounts`.
+type BoxTrapperListAccountsArgs struct {
+	// A Perl regular expression that filters the results. The system matches it, case-insensitively, against each account name.
+	//
+	// If you do not use this parameter, or its value is empty or `0`, the function lists every account.
+	Regex *string `cpanel:"regex,omitempty"`
+
+	// Extra carries any additional arguments (e.g. UAPI/WHM meta arguments such as api.filter.*, api.sort.*, api.paginate.*).
+	Extra cpanel.Args `cpanel:"-"`
+}
+
+// ListAccounts calls the UAPI function `BoxTrapper::list_accounts` — Return BoxTrapper accounts and their status
+//
+// This function lists the accounts whose BoxTrapper settings you can manage, and whether BoxTrapper is enabled for each one. In cPanel, it lists the cPanel account's username and each of its email addresses. In Webmail, it lists only the account you logged in with (an email address or the cPanel account's username).
+//
+// It returns raw data: it does not encode the account names or translate the status. To read or change one account's settings, use UAPI's `BoxTrapper::get_status` and `BoxTrapper::set_status` functions.
+//
+// This function replaces API 2's `BoxTrapper::accountmanagelist` function and lists the same accounts. When you call it, the system runs the hooks registered on both the `UAPI::BoxTrapper::list_accounts` and the `Api2::BoxTrapper::accountmanagelist` events, so an existing API 2 hook keeps working: a pre-event hook that refuses the call blocks it, and the post-event hook receives the rows API 2's `accountmanagelist` would return (`account`, `accounturi`, `status`, `enabled`, `bg`).
+//
+// **Note:**
+//
+// * The account must have the *BoxTrapper* (`boxtrapper`) feature.
+// * This function is available in demo mode.
+// * If the system cannot read an email address's BoxTrapper status, the function lists that address as disabled and returns a warning that says why.
+// * The function fails if the `regex` value is not a valid Perl regular expression.
+//
+// **Important:** …
+//
+// Available since cPanel & WHM version cPanel 140.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/cpanel.openapi/spam-prevention-(boxtrapper
+func (c *BoxTrapperClient) ListAccounts(ctx context.Context, args *BoxTrapperListAccountsArgs) (*cpanel.UAPIResult[[]BoxTrapperListAccountsDataItem], error) {
+	return cpanel.UAPICall[[]BoxTrapperListAccountsDataItem](ctx, c.c, http.MethodGet, "BoxTrapper", "list_accounts", args)
+}
+
+// BoxTrapperListAccountsDataItem is a generated payload type.
+type BoxTrapperListAccountsDataItem struct {
+	// The cPanel account's username or an email address.
+	Account string `json:"account"`
+
+	// Whether BoxTrapper is enabled for the account.
+	// * `1` — Enabled.
+	// * `0` — Disabled, or the system could not read the account's status. In that case, the `warnings` field explains the failure.
+	//
+	// Possible values: `0`, `1`.
+	Enabled int64 `json:"enabled"`
+}
+
 // ListEmailTemplates calls the UAPI function `BoxTrapper::list_email_templates` — Return BoxTrapper email templates
 //
 // This function lists the BoxTrapper email templates.

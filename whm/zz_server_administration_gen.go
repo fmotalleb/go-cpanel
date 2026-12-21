@@ -120,7 +120,12 @@ type ConfigureServiceArgs struct {
 	//
 	// Do **not** use this function to disable the `cpsrvd` service.
 	//
-	// Possible values: `0`, `1`.
+	// **Note:**
+	//
+	// You cannot enable or disable the `apache_php_fpm` service with this
+	// function. The PHP-FPM service for Apache runs while you have EasyApache 4
+	// PHP-FPM packages installed. To stop it, use EasyApache 4 to remove the
+	// `ea-phpXX-php-fpm` packages. …
 	Enabled *int64 `cpanel:"enabled,omitempty"`
 
 	// A port or list of comma-separated ports on which Exim will listen for
@@ -144,7 +149,10 @@ type ConfigureServiceArgs struct {
 	// If you do not use this parameter, the function will **not** change the
 	// monitoring status of the service.
 	//
-	// Possible values: `0`, `1`.
+	// **Note:**
+	//
+	// The system always monitors the following services, and you cannot
+	// disable monitoring for them: …
 	Monitored *int64 `cpanel:"monitored,omitempty"`
 
 	// Extra carries any additional arguments (e.g. UAPI/WHM meta arguments such as api.filter.*, api.sort.*, api.paginate.*).

@@ -117,7 +117,7 @@ type StatsGetSiteErrorsDataItem struct {
 
 // StatsGetStatsDailyArgs are the parameters of the UAPI function `Stats::get_stats_daily`.
 type StatsGetStatsDailyArgs struct {
-	// The domain to retrieve statistics for. Must be owned by the current cPanel user.
+	// The domain to retrieve statistics for. Must be owned by the current cPanel user. Addon and parked domains are accepted and are resolved to the virtual host that records their statistics.
 	//
 	// This parameter is required.
 	Domain string `cpanel:"domain"`
@@ -126,9 +126,16 @@ type StatsGetStatsDailyArgs struct {
 	Extra cpanel.Args `cpanel:"-"`
 }
 
-// GetStatsDaily calls the UAPI function `Stats::get_stats_daily` — Return daily AwStats statistics for a domain
+// GetStatsDaily calls the UAPI function `Stats::get_stats_daily` — Return daily statistics for a domain
 //
-// This function returns the daily AwStats statistics for a domain.
+// This function returns a domain's daily traffic statistics.
+//
+// The statistics come from AwStats if it has data for the domain
+// from the last 14 days. Otherwise, they come from GoAccess if
+// GoAccess has usable daily data for the domain from the last 45 days.
+// If neither condition applies, the function returns any AwStats data within the returned
+// period. Every response comes from either AwStats or GoAccess, but
+// not both.
 //
 // Available since cPanel & WHM version cPanel 132.
 //
@@ -146,20 +153,54 @@ type StatsGetStatsDailyDataStatsValue struct {
 	Hits int64 `json:"hits"`
 
 	// The number of pages viewed on this day.
+	//
+	// **Note:**
+	//
+	// This value is always `0` when the `source`
+	// return field is `goaccess` because GoAccess
+	// does not record page views.
 	Pages int64 `json:"pages"`
 
-	// The number of visits recorded on this day.
+	// The traffic recorded on this day. This
+	// depends on the engine.
+	//
+	// * When the `source` return field is
+	//   `awstats`, this is the number of visits.
+	//   A visit ends after 60 minutes without a
+	//   request.
+	// * When the `source` return field is
+	//   `goaccess`, this is the number of unique
+	//   visitors.
 	Visits int64 `json:"visits"`
 }
 
 // StatsGetStatsDailyData is a generated payload type.
 type StatsGetStatsDailyData struct {
-	// The domain associated with the returned daily stats.
+	// The domain that statistics were requested for. This
+	// always echoes back the domain that was passed in, even
+	// when an addon or parked domain was resolved to another
+	// name internally.
 	Domain string `json:"domain"`
 
+	// The statistics engine that produced every value in
+	// the `stats` return field.
+	//
+	// * `awstats` — AwStats. This includes AwStats data
+	//   older than 14 days when GoAccess has no usable
+	//   daily data from the last 45 days.
+	// * `goaccess` — GoAccess. This includes GoAccess data
+	//   when AwStats has no data for the domain from the
+	//   last 14 days and GoAccess has usable daily data
+	//   from the last 45 days.
+	// * `null` …
+	Source *string `json:"source"`
+
 	// A map of date strings (YYYY-MM-DD) to daily statistics.
-	// Up to 45 days of history are returned. Gaps between the
-	// first available stat and yesterday are filled with zeros.
+	// Up to 45 days of history are returned, plus today once
+	// statistics for today have been collected. Gaps between
+	// the first available stat and yesterday are filled with
+	// zeros. Today is never zero filled, so a missing entry
+	// for today means its statistics are not collected yet.
 	Stats map[string]StatsGetStatsDailyDataStatsValue `json:"stats"`
 }
 
@@ -168,11 +209,20 @@ type StatsListSitesArgs struct {
 	// The statistics engine.
 	// * `webalizer`
 	// * `analog`
+	// * `goaccess`
 	//
-	// Possible values: `webalizer`, `analog`.
+	// Possible values: `webalizer`, `analog`, `goaccess`.
 	//
 	// This parameter is required.
 	Engine string `cpanel:"engine"`
+
+	// The domain whose report to return. The comparison ignores case. Only valid when `engine` is `goaccess`; the function returns an error if you include this parameter with any other engine.
+	//
+	// **Note:**
+	// * When you include this parameter, the function returns only the report for the specified domain.
+	// * A domain with no report returns an empty `data` array.
+	// * The function prioritizes the report that belongs to the domain over one that only lists it in the `tracked_domains` return value. It also priorit …
+	Domain *string `cpanel:"domain,omitempty"`
 
 	// The web traffic type.
 	//  * `http`
@@ -187,9 +237,9 @@ type StatsListSitesArgs struct {
 	Extra cpanel.Args `cpanel:"-"`
 }
 
-// ListSites calls the UAPI function `Stats::list_sites` — Return Analog statistics for all domains
+// ListSites calls the UAPI function `Stats::list_sites` — Return statistics report locations for all domains
 //
-// This function displays the Analog statistics for the domains on a cPanel account.
+// This function displays statistics report locations for the domains on a cPanel account.
 //
 // Available since cPanel & WHM version cPanel 84.
 //
@@ -210,6 +260,9 @@ type StatsListSitesDataItem struct {
 	// The domain for which to display statistics.
 	Domain string `json:"domain"`
 
+	// For the `goaccess` engine, whether a report has been generated at the `path` yet. The `goaccess` engine returns an entry for every domain the account owns, including wildcard domains, regardless of whether a report exists yet, except for an addon or parked domain without a report of its own, which appears in the `tracked_domains` of the entry that covers its traffic; `has_report` tells the caller …
+	HasReport int64 `json:"has_report"`
+
 	// The filepath to the statistics file.
 	Path string `json:"path"`
 
@@ -219,6 +272,9 @@ type StatsListSitesDataItem struct {
 	//
 	// Possible values: `0`, `1`.
 	SSL int64 `json:"ssl"`
+
+	// For the `goaccess` engine, every user-facing domain whose HTTP traffic is captured in this report, grouped by document root. The `domain` field is always included. Domains that share the same document root (for example, a parked domain or a temporary subdomain) also appear here. Only present for the `goaccess` engine.
+	TrackedDomains []string `json:"tracked_domains"`
 }
 
 // StatsListStatsByDomainArgs are the parameters of the UAPI function `Stats::list_stats_by_domain`.

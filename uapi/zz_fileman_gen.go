@@ -73,9 +73,75 @@ type FilemanAutocompletedirDataItem struct {
 	File string `json:"file"`
 }
 
+// FilemanCompressFilesArgs are the parameters of the UAPI function `Fileman::compress_files`.
+type FilemanCompressFilesArgs struct {
+	// The path of the archive file to create, relative to the account's home directory or as an absolute path.
+	//
+	// This parameter is required.
+	Destination string `cpanel:"destination"`
+
+	// A file or directory to put in the archive, relative to the account's home directory or as an absolute path.
+	//
+	// **Note:**
+	//
+	// To add multiple files or directories, increment the parameter name. For example: `source-1`, `source-2`, and `source-3`. All of them must be in the same directory.
+	//
+	// This parameter is required.
+	Source string `cpanel:"source"`
+
+	// The type of archive to create.
+	//
+	// * `zip` — A Zip archive.
+	// * `tar` — An uncompressed tar archive.
+	// * `tar.gz` or `tgz` — A gzip-compressed tar archive.
+	// * `tar.bz2` or `tbz` — A bzip2-compressed tar archive.
+	// * `gz` — One gzip-compressed file.
+	// * `bz2` — One bzip2-compressed file.
+	//
+	// Possible values: `zip`, `tar`, `tar.gz`, `tgz`, `tar.bz2`, `tbz`, `gz`, `bz2`.
+	//
+	// This parameter is required.
+	Type2 string `cpanel:"type"`
+
+	// Extra carries any additional arguments (e.g. UAPI/WHM meta arguments such as api.filter.*, api.sort.*, api.paginate.*).
+	Extra cpanel.Args `cpanel:"-"`
+}
+
+// CompressFiles calls the UAPI function `Fileman::compress_files` — Create an archive from files
+//
+// This function creates an archive file from one or more files and directories in the same directory. The archive stores each file and directory under its name in that directory, and stores a symbolic link as a link, without its target.
+//
+// The function builds the archive under a temporary name and moves it to the archive's path only when the archive program succeeds. If a file or symbolic link already exists at the archive's path, the new archive replaces it; if the program fails, the existing file stays. If the archive's directory does not exist, the function creates it.
+//
+// The function returns an error if a source does not exist, if the sources are not all in the same directory, if a path resolves outside the account's home directory or into its `.trash` directory, if a file or archive name is `.` or `..` or holds a control character, if the archive's path is one of the sources or inside a source directory, if the archive's path is a directory, if a `gz` or `bz2` archive does not receive exactly one regular file, or if the archive program fails.
+//
+// This function replaces the `compress` operation of cPanel API 2's `Fileman::fileop` function. It returns the archive program's output as raw text, not HTML. File names may hold characters such as `<`, `>`, `&` and `;`, so encode every path and the output for the context where you display them. …
+//
+// Available since cPanel & WHM version cPanel 140.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/cpanel.openapi/manage-files/fileman-compress_files.md
+func (c *FilemanClient) CompressFiles(ctx context.Context, args *FilemanCompressFilesArgs) (*cpanel.UAPIResult[FilemanCompressFilesData], error) {
+	return cpanel.UAPICall[FilemanCompressFilesData](ctx, c.c, http.MethodGet, "Fileman", "compress_files", args)
+}
+
+// FilemanCompressFilesData is a generated payload type.
+type FilemanCompressFilesData struct {
+	// The archive's absolute path.
+	Archive string `json:"archive"`
+
+	// The archive program's output, as raw text. It lists the files the program added.
+	Output string `json:"output"`
+
+	// The absolute paths of the files and directories in the archive.
+	Sources []string `json:"sources"`
+
+	// The archive's type.
+	Type2 string `json:"type"`
+}
+
 // FilemanCopyFileArgs are the parameters of the UAPI function `Fileman::copy_file`.
 type FilemanCopyFileArgs struct {
-	// The path to copy the source to.
+	// The path to copy the source to. A destination of `/` or the home directory's path means the home directory itself.
 	//
 	// This parameter is required.
 	Destination string `cpanel:"destination"`
@@ -92,6 +158,8 @@ type FilemanCopyFileArgs struct {
 // CopyFile calls the UAPI function `Fileman::copy_file` — Copy a file
 //
 // This function copies a file or directory to a new location and preserves the source permissions and modification time. If the destination is an existing directory, the source is copied into it. The function returns an error if the destination already exists.
+//
+// File names may hold characters such as `<`, `>`, `&` and `;`, so encode every name and path the function returns for the context where you display it. Before cPanel & WHM version 140, this function refused a file name that contained `<`, `>` or `;`. It also refused a destination of `/`, and it read the home directory's path as a path inside the home directory.
 //
 // **Important:**
 //
@@ -128,6 +196,8 @@ type FilemanDeleteFileArgs struct {
 //
 // This function permanently removes a file or directory. The function removes directories recursively. This action cannot be undone; to remove a file reversibly, use the trash_file function instead.
 //
+// File names may hold characters such as `<`, `>`, `&` and `;`, so encode every name and path the function returns for the context where you display it. Before cPanel & WHM version 140, this function refused a file name that contained `<`, `>` or `;`.
+//
 // **Important:**
 //
 //	When you disable the [File Storage role](https://go.cpanel.net/howtouseserverprofiles#roles), the system **disables** this function.
@@ -143,6 +213,45 @@ func (c *FilemanClient) DeleteFile(ctx context.Context, args *FilemanDeleteFileA
 type FilemanDeleteFileData struct {
 	// The resolved path that the function deleted.
 	Path string `json:"path"`
+}
+
+// FilemanDeleteFromTrashArgs are the parameters of the UAPI function `Fileman::delete_from_trash`.
+type FilemanDeleteFromTrashArgs struct {
+	// The trashed item's path in the trash directory, as an absolute path or a path relative to the home directory. The path must be inside the trash directory.
+	//
+	// This parameter is required.
+	Path string `cpanel:"path"`
+
+	// Extra carries any additional arguments (e.g. UAPI/WHM meta arguments such as api.filter.*, api.sort.*, api.paginate.*).
+	Extra cpanel.Args `cpanel:"-"`
+}
+
+// DeleteFromTrash calls the UAPI function `Fileman::delete_from_trash` — Delete an item from the trash permanently
+//
+// This function permanently removes a file or directory inside the account's trash directory (`~/.trash`). For an item directly inside the trash directory, it also drops the item's restore record, so the restore_from_trash function can no longer restore it. The function removes a directory recursively, and removes a symlink itself, never its target. This action cannot be undone. If the system cannot remove the whole item, it puts what remains back at its path in the trash, with its restore record.
+//
+// The function returns an error if the path is outside the trash directory, is the trash directory itself or its restore records file, or does not exist, or if the trash directory is a symbolic link. To empty the whole trash, use the empty_trash function. This function replaces the `unlink` operation of the cPanel API 2 Fileman::fileop function on a trashed item. The account needs the File Manager feature, and the function is unavailable in demo mode.
+//
+// When you call this function, the system runs the hooks registered on both the `UAPI::Fileman::delete_from_trash` and the `Api2::Fileman::fileop` events, so an existing API 2 hook keeps working: a pre-event hook on a blocking stage that refuses the call blocks it, and the post-event hook receives the call's `fileop` arguments (`op` is `unlink`) and the row that `fileop` would return.
+//
+// **Important:**
+//
+//	When you disable the [File Storage role](https://go.cpanel.net/howtouseserverprofiles#roles), the system **disables** this function.
+//
+// Available since cPanel & WHM version cPanel 140.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/cpanel.openapi/manage-files/fileman-delete_from_trash.md
+func (c *FilemanClient) DeleteFromTrash(ctx context.Context, args *FilemanDeleteFromTrashArgs) (*cpanel.UAPIResult[FilemanDeleteFromTrashData], error) {
+	return cpanel.UAPICall[FilemanDeleteFromTrashData](ctx, c.c, http.MethodGet, "Fileman", "delete_from_trash", args)
+}
+
+// FilemanDeleteFromTrashData is a generated payload type.
+type FilemanDeleteFromTrashData struct {
+	// The resolved path that the function deleted.
+	Path string `json:"path"`
+
+	// The deleted path, relative to the trash directory.
+	TrashLeaf string `json:"trash_leaf"`
 }
 
 // FilemanEmptyTrashArgs are the parameters of the UAPI function `Fileman::empty_trash`.
@@ -164,6 +273,8 @@ type FilemanEmptyTrashArgs struct {
 //
 // This function purges content from the `.trash` folder in the user's home directory.
 //
+// The function refuses a `.trash` that is a symbolic link. If it cannot remove an item, it removes the rest, then fails and names the items it left.
+//
 // **Important:**
 //
 //	When you disable the [FileStorage role](https://docs.cpanel.net/knowledge-base/general-systems-administration/how-to-use-server-profiles/#roles), the system **disables** this function.
@@ -173,6 +284,63 @@ type FilemanEmptyTrashArgs struct {
 // Documentation: https://api.docs.cpanel.net/specifications/cpanel.openapi/manage-files/fileman-empty_trash.md
 func (c *FilemanClient) EmptyTrash(ctx context.Context, args *FilemanEmptyTrashArgs) (*cpanel.UAPIResult[json.RawMessage], error) {
 	return cpanel.UAPICall[json.RawMessage](ctx, c.c, http.MethodGet, "Fileman", "empty_trash", args)
+}
+
+// FilemanExtractFileArgs are the parameters of the UAPI function `Fileman::extract_file`.
+type FilemanExtractFileArgs struct {
+	// The directory to extract the archive into, relative to the account's home directory or as an absolute path. For a `.gz` or `.bz2` file, the function still requires this value and checks that it is in the account's home directory, but does not use it.
+	//
+	// This parameter is required.
+	Destination string `cpanel:"destination"`
+
+	// The path of the archive file to extract, relative to the account's home directory or as an absolute path.
+	//
+	// This parameter is required.
+	Source string `cpanel:"source"`
+
+	// Whether to ignore the UTF-8 file names that a Zip archive may store.
+	//
+	// * `1` — Ignore the UTF-8 file names, and extract with `unzip -o -UU`.
+	// * `0` — Use the UTF-8 file names, and extract with `unzip -o` in a UTF-8 locale (`LC_ALL=C.UTF-8`).
+	//
+	// This parameter has no effect on an archive that is not a Zip archive, but the function still refuses a value other than `0` or `1`.
+	//
+	// Possible values: `0`, `1`.
+	//
+	// Defaults to `1`.
+	IgnoreUnicodeNames *int64 `cpanel:"ignore_unicode_names,omitempty"`
+
+	// Extra carries any additional arguments (e.g. UAPI/WHM meta arguments such as api.filter.*, api.sort.*, api.paginate.*).
+	Extra cpanel.Args `cpanel:"-"`
+}
+
+// ExtractFile calls the UAPI function `Fileman::extract_file` — Extract an archive
+//
+// This function extracts an archive file into a directory. If the directory does not exist, the function creates it. The extracted files overwrite files with the same names in the directory.
+//
+// The function determines the archive type from the file name: `.tar`, `.tar.gz`, `.tgz`, `.tar.Z`, `.tar.bz2`, `.tbz`, `.zip`, `.gz` or `.bz2`. It also extracts a file without a `.zip` extension that the `file` command identifies as a Zip archive. The extension may be in any case, such as `.ZIP`. The function decompresses a `.gz` or `.bz2` file that is not a tar archive in the archive's own directory, under the archive's name without the extension, whatever the `destination` value. It keeps the archive and replaces a file or symlink with that name there.
+//
+// By default, the function extracts a Zip archive with `unzip -o -UU`, which ignores the UTF-8 file names that an archive may store. If an archive's file names extract incorrectly, call the function with the `ignore_unicode_names` parameter set to `0` to use those UTF-8 file names.
+//
+// The function returns an error if the archive does not exist or is not a file, if the system does not support its type, if a path resolves outside the account's home directory or into its `.trash` directory, if a path holds a control character such as a newline, if the destination exists and is not a directory, if a directory has the name a `.gz` or `.bz2` file decompresses to, if `ignore_unicode_names` is not `0` or `1`, or if the extraction program fails. …
+//
+// Available since cPanel & WHM version cPanel 140.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/cpanel.openapi/manage-files/fileman-extract_file.md
+func (c *FilemanClient) ExtractFile(ctx context.Context, args *FilemanExtractFileArgs) (*cpanel.UAPIResult[FilemanExtractFileData], error) {
+	return cpanel.UAPICall[FilemanExtractFileData](ctx, c.c, http.MethodGet, "Fileman", "extract_file", args)
+}
+
+// FilemanExtractFileData is a generated payload type.
+type FilemanExtractFileData struct {
+	// The absolute path of the directory the function extracted the archive into. For a `.gz` or `.bz2` file, the archive's own directory.
+	Destination string `json:"destination"`
+
+	// The extraction program's output, as raw text. It lists the files the program extracted.
+	Output string `json:"output"`
+
+	// The archive's absolute path.
+	Source string `json:"source"`
 }
 
 // FilemanGetFileContentArgs are the parameters of the UAPI function `Fileman::get_file_content`.
@@ -220,6 +388,8 @@ type FilemanGetFileContentArgs struct {
 // GetFileContent calls the UAPI function `Fileman::get_file_content` — Return file content
 //
 // This function retrieves a file's content.
+//
+// File names may hold characters such as `<`, `>`, `&` and `;`, so encode every name and path the function returns for the context where you display it. Before cPanel & WHM version 140, this function refused a file name that contained `<`, `>` or `;`.
 //
 // **Important:**
 //
@@ -329,6 +499,8 @@ type FilemanGetFileInformationArgs struct {
 //
 // This function returns the information for a specified file or directory.
 //
+// File names may hold characters such as `<`, `>`, `&` and `;`, so encode every name and path the function returns for the context where you display it. Before cPanel & WHM version 140, this function refused a file name that contained `<`, `>` or `;`.
+//
 // **Important:**
 //
 // When you disable the [File Storage](https://go.cpanel.net/serverroles) role, the system **disables** this function.
@@ -368,7 +540,7 @@ type FilemanGetFileInformationData struct {
 	// * `KB` - kilobytes
 	// * `MB` - megabytes
 	// * `GB` - gigabytes
-	HumanSize string `json:"humansize"`
+	Humansize string `json:"humansize"`
 
 	// Whether the directory contains subdirectories.
 	// * `1` - Contains subdirectories.
@@ -432,6 +604,184 @@ type FilemanGetFileInformationData struct {
 	//
 	// Possible values: `0`, `1`.
 	Write int64 `json:"write"`
+}
+
+// FilemanGetabsdirArgs are the parameters of the UAPI function `Fileman::getabsdir`.
+type FilemanGetabsdirArgs struct {
+	// The path to resolve. The function does not restrict the path to the account's home directory.
+	//
+	// A relative path resolves against the server process's current working directory.
+	// If you do not use this parameter, or pass an empty value, the function returns the server process's current working directory.
+	Dir *string `cpanel:"dir,omitempty"`
+
+	// Extra carries any additional arguments (e.g. UAPI/WHM meta arguments such as api.filter.*, api.sort.*, api.paginate.*).
+	Extra cpanel.Args `cpanel:"-"`
+}
+
+// Getabsdir calls the UAPI function `Fileman::getabsdir` — Return a path with its links resolved
+//
+// This function returns the absolute path of a file or directory, with every symbolic link, `.` and `..` resolved.
+//
+// This function replaces API 2's `Fileman::getabsdir` function and runs the same code. When you call it, the system runs the hooks registered on both the `UAPI::Fileman::getabsdir` and the `Api2::Fileman::getabsdir` events, so an existing API 2 hook keeps working.
+//
+// **Important:**
+//
+// When you disable the [File Storage role](https://go.cpanel.net/howtouseserverprofiles#roles), the system **disables** this function.
+//
+// **Note:**
+//
+// * The account must have the *File Manager* (`filemanager`) feature.
+// * This function is available in demo mode.
+// * This function does not return an error once the access checks above pass.
+//
+// Available since cPanel & WHM version cPanel 140.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/cpanel.openapi/manage-files/fileman-getabsdir.md
+func (c *FilemanClient) Getabsdir(ctx context.Context, args *FilemanGetabsdirArgs) (*cpanel.UAPIResult[[]FilemanGetabsdirDataItem], error) {
+	return cpanel.UAPICall[[]FilemanGetabsdirDataItem](ctx, c.c, http.MethodGet, "Fileman", "getabsdir", args)
+}
+
+// FilemanGetabsdirDataItem is a generated payload type.
+type FilemanGetabsdirDataItem struct {
+	// The resolved absolute path, or the path as you passed it when the system cannot resolve it, for example because a parent directory does not exist.
+	Absdir string `json:"absdir"`
+}
+
+// Getdiskinfo calls the UAPI function `Fileman::getdiskinfo` — Return the account's disk usage and upload limits
+//
+// This function returns the account's disk quota and file count usage, and how much the account can upload.
+//
+// This function replaces API 2's `Fileman::getdiskinfo` function and runs the same code. When you call it, the system runs the hooks registered on both the `UAPI::Fileman::getdiskinfo` and the `Api2::Fileman::getdiskinfo` events, so an existing API 2 hook keeps working.
+//
+// **Important:**
+//
+// When you disable the [File Storage role](https://go.cpanel.net/howtouseserverprofiles#roles), the system **disables** this function.
+//
+// **Note:**
+//
+// * The account must have the *File Manager* (`filemanager`) feature.
+// * This function is available in demo mode.
+// * This function does not return an error once the access checks above pass.
+//
+// Available since cPanel & WHM version cPanel 140.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/cpanel.openapi/manage-files/fileman-getdiskinfo.md
+func (c *FilemanClient) Getdiskinfo(ctx context.Context, extra ...cpanel.Args) (*cpanel.UAPIResult[[]FilemanGetdiskinfoDataItem], error) {
+	return cpanel.UAPICall[[]FilemanGetdiskinfoDataItem](ctx, c.c, http.MethodGet, "Fileman", "getdiskinfo", cpanel.CombineArgs(extra...))
+}
+
+// FilemanGetdiskinfoDataItem is a generated payload type.
+type FilemanGetdiskinfoDataItem struct {
+	// The largest file the account can upload, in bytes. The server's `file_upload_max_bytes` setting; `99999999999999.00` when it has none.
+	FileUploadMaxBytes string `json:"file_upload_max_bytes"`
+
+	// The value of the `file_upload_max_bytes` return field, in a human-readable format. The number and its unit are separated by a non-breaking space (U+00A0).
+	FileUploadMaxBytesHumansize string `json:"file_upload_max_bytes_humansize"`
+
+	// The disk space, in bytes, that an upload must leave free in the account's quota.
+	FileUploadMustLeaveBytes string `json:"file_upload_must_leave_bytes"`
+
+	// The value of the `file_upload_must_leave_bytes` return field, in a human-readable format. The number and its unit are separated by a non-breaking space (U+00A0).
+	FileUploadMustLeaveBytesHumansize string `json:"file_upload_must_leave_bytes_humansize"`
+
+	// The most the account can upload now, in bytes, or `∞` when it is unlimited or the system cannot read the quota.
+	FileUploadRemain string `json:"file_upload_remain"`
+
+	// The value of the `file_upload_remain` return field, in a human-readable format, or `∞` when it is unlimited or the system cannot read the quota. The number and its unit are separated by a non-breaking space (U+00A0).
+	FileUploadRemainHumansize string `json:"file_upload_remain_humansize"`
+
+	// The account's file count limit, or `∞` when it is unlimited or the system cannot read the quota.
+	Fileslimit any `json:"fileslimit"`
+
+	// The value of the `fileslimit` return field, with a byte unit appended, or `∞` when it is unlimited or the system cannot read the quota. The number and its unit are separated by a non-breaking space (U+00A0).
+	FileslimitHumansize string `json:"fileslimit_humansize"`
+
+	// The number of files the account can still create, or `∞` when it is unlimited or the system cannot read the quota.
+	Filesremain any `json:"filesremain"`
+
+	// The value of the `filesremain` return field, with a byte unit appended, or `∞` when it is unlimited or the system cannot read the quota. The number and its unit are separated by a non-breaking space (U+00A0).
+	FilesremainHumansize string `json:"filesremain_humansize"`
+
+	// The number of files the account uses, or `∞` when the system cannot read it.
+	Filesused any `json:"filesused"`
+
+	// The value of the `filesused` return field, with a byte unit appended, or `∞` when the system cannot read it. The number and its unit are separated by a non-breaking space (U+00A0).
+	FilesusedHumansize string `json:"filesused_humansize"`
+
+	// The account's disk quota, in bytes, or `∞` when it is unlimited or the system cannot read the quota.
+	Spacelimit string `json:"spacelimit"`
+
+	// The value of the `spacelimit` return field, in a human-readable format, or `∞` when it is unlimited or the system cannot read the quota. The number and its unit are separated by a non-breaking space (U+00A0).
+	SpacelimitHumansize string `json:"spacelimit_humansize"`
+
+	// The disk space left in the account's quota, in bytes, or `∞` when it is unlimited or the system cannot read the quota.
+	Spaceremain string `json:"spaceremain"`
+
+	// The value of the `spaceremain` return field, in a human-readable format, or `∞` when it is unlimited or the system cannot read the quota. The number and its unit are separated by a non-breaking space (U+00A0).
+	SpaceremainHumansize string `json:"spaceremain_humansize"`
+
+	// The disk space the account uses, in bytes, or `∞` when the system cannot read it.
+	Spaceused string `json:"spaceused"`
+
+	// The value of the `spaceused` return field, in a human-readable format, or `∞` when the system cannot read it. The number and its unit are separated by a non-breaking space (U+00A0).
+	SpaceusedHumansize string `json:"spaceused_humansize"`
+}
+
+// FilemanGetedittypeArgs are the parameters of the UAPI function `Fileman::getedittype`.
+type FilemanGetedittypeArgs struct {
+	// The directory that holds the file, an absolute path or one relative to the account's home directory.
+	// If you do not use this parameter, the function does not fail, and returns the fallback mode that the `type` return field describes.
+	Dir *string `cpanel:"dir,omitempty"`
+
+	// The editor the mode is for.
+	//
+	// * `editarea` - The legacy EditArea editor.
+	// * Any other value - The Ace editor.
+	//
+	// If you do not use this parameter, the function uses the Ace editor.
+	Editor *string `cpanel:"editor,omitempty"`
+
+	// The file's name.
+	// If you do not use this parameter, the function does not fail, and returns the fallback mode that the `type` return field describes.
+	File *string `cpanel:"file,omitempty"`
+
+	// Extra carries any additional arguments (e.g. UAPI/WHM meta arguments such as api.filter.*, api.sort.*, api.paginate.*).
+	Extra cpanel.Args `cpanel:"-"`
+}
+
+// Getedittype calls the UAPI function `Fileman::getedittype` — Return a file's syntax highlighting mode
+//
+// This function returns the syntax highlighting mode the File Manager's editor uses for a file, from the output of the `file` command and the file's extension.
+//
+// This function replaces API 2's `Fileman::getedittype` function and runs the same code. When you call it, the system runs the hooks registered on both the `UAPI::Fileman::getedittype` and the `Api2::Fileman::getedittype` events, so an existing API 2 hook keeps working.
+//
+// **Important:**
+//
+// When you disable the [File Storage role](https://go.cpanel.net/howtouseserverprofiles#roles), the system **disables** this function.
+//
+// **Note:**
+//
+// * The account must have the *File Manager* (`filemanager`) feature.
+// * This function is **not** available in demo mode.
+// * This function does not return an error once the access checks above pass.
+//
+// Available since cPanel & WHM version cPanel 140.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/cpanel.openapi/manage-files/fileman-getedittype.md
+func (c *FilemanClient) Getedittype(ctx context.Context, args *FilemanGetedittypeArgs) (*cpanel.UAPIResult[[]FilemanGetedittypeDataItem], error) {
+	return cpanel.UAPICall[[]FilemanGetedittypeDataItem](ctx, c.c, http.MethodGet, "Fileman", "getedittype", args)
+}
+
+// FilemanGetedittypeDataItem is a generated payload type.
+type FilemanGetedittypeDataItem struct {
+	// The syntax highlighting mode.
+	//
+	// For the Ace editor, one of `asp`, `csharp`, `css`, `html`, `java`, `javascript`, `perl`, `php`, `ruby`,
+	// `sql`, `text`, `vbscript` or `generic`.
+	//
+	// For the `editarea` editor, one of `basic`, `brainfuck`, `c`, `cpp`, `css`, `html`, `js`, `pas`, `perl`,
+	// `php`, `python`, `ruby`, `sql`, `vb`, `xml`, or an empty string. …
+	Type2 string `json:"type"`
 }
 
 // FilemanListFilesArgs are the parameters of the UAPI function `Fileman::list_files`.
@@ -535,6 +885,8 @@ type FilemanListFilesArgs struct {
 //
 // This function returns a sorted list of files and directories.
 //
+// File names may hold characters such as `<`, `>`, `&` and `;`, so encode every name and path the function returns for the context where you display it. Before cPanel & WHM version 140, when `limit_to_list` was `1`, this function refused a name in `only_these_files` that contained `<`, `>` or `;`.
+//
 // **Important:**
 //
 // When you disable the [FileStorage role](https://go.cpanel.net/howtouseserverprofiles#roles), the system **disables** this function. For more information, read our How to Use Server Profiles documentation.
@@ -577,7 +929,7 @@ type FilemanListFilesDataDirsItem struct {
 	// * `KB` — Kilobytes.
 	// * `MB` — Megabytes.
 	// * `GB` — Gigabytes.
-	HumanSize string `json:"humansize"`
+	Humansize string `json:"humansize"`
 
 	// Whether the directory contains subdirectories.
 	//
@@ -694,7 +1046,7 @@ type FilemanListFilesDataFilesItem struct {
 	// * `KB` — Kilobytes.
 	// * `MB` — Megabytes.
 	// * `GB` — Gigabytes.
-	HumanSize string `json:"humansize"`
+	Humansize string `json:"humansize"`
 
 	// Whether the directory contains subdirectories.
 	//
@@ -789,9 +1141,156 @@ type FilemanListFilesData struct {
 	Files []FilemanListFilesDataFilesItem `json:"files"`
 }
 
+// FilemanMkdirArgs are the parameters of the UAPI function `Fileman::mkdir`.
+type FilemanMkdirArgs struct {
+	// The new directory's name.
+	//
+	// The function fails with these errors:
+	//
+	// * `No name specified.` - You did not pass a name, or passed an empty one.
+	// * `The following character may not be part of a file or directory name: /` - The name contains a slash (`/`).
+	// * `Could not create directory "NAME" in PATH: File exists` - A file or directory with that name already exists.
+	//
+	// This parameter is required.
+	Name string `cpanel:"name"`
+
+	// The directory in which to create the directory, an absolute path or one relative to the account's home directory.
+	// If you do not use this parameter, the system uses the account's home directory.
+	//
+	// The system places a path outside the home directory, or a symbolic link that points
+	// outside it, under the home directory instead. For example, `/tmp` becomes `/home/user/tmp`. …
+	Path *string `cpanel:"path,omitempty"`
+
+	// The new directory's permissions, as one to three octal digits, with or without leading zeros. For example, `755` or `0755`.
+	// The function rejects any other value, such as `1755`, with the `Invalid permissions string: VALUE` error.
+	//
+	// The system applies the value as you pass it, and ignores the account's umask.
+	// If you do not use this parameter, the system uses `0777` minus the account's umask.
+	Permissions *string `cpanel:"permissions,omitempty"`
+
+	// Extra carries any additional arguments (e.g. UAPI/WHM meta arguments such as api.filter.*, api.sort.*, api.paginate.*).
+	Extra cpanel.Args `cpanel:"-"`
+}
+
+// Mkdir calls the UAPI function `Fileman::mkdir` — Create a directory
+//
+// This function creates a directory in the account's home directory.
+//
+// This function replaces API 2's `Fileman::mkdir` function and runs the same code. When you call it, the system runs the hooks registered on both the `UAPI::Fileman::mkdir` and the `Api2::Fileman::mkdir` events, so an existing API 2 hook keeps working.
+//
+// **Important:**
+//
+// When you disable the [File Storage role](https://go.cpanel.net/howtouseserverprofiles#roles), the system **disables** this function.
+//
+// **Note:**
+//
+// * The account must have the *File Manager* (`filemanager`) feature.
+// * This function is **not** available in demo mode.
+// * When the system cannot create the directory, the error begins with `Could not create directory "NAME" in PATH:` and gives the reason, for example `Permission denied`.
+//
+// This function requires an HTTP POST request.
+//
+// Available since cPanel & WHM version cPanel 140.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/cpanel.openapi/manage-files/fileman-mkdir.md
+func (c *FilemanClient) Mkdir(ctx context.Context, args *FilemanMkdirArgs) (*cpanel.UAPIResult[[]FilemanMkdirDataItem], error) {
+	return cpanel.UAPICall[[]FilemanMkdirDataItem](ctx, c.c, http.MethodPost, "Fileman", "mkdir", args)
+}
+
+// FilemanMkdirDataItem is a generated payload type.
+type FilemanMkdirDataItem struct {
+	// The directory's name, as you passed it.
+	Name string `json:"name"`
+
+	// The absolute path of the new directory's parent directory.
+	Path string `json:"path"`
+
+	// The directory's permissions, in four-digit octal format.
+	Permissions string `json:"permissions"`
+}
+
+// FilemanMkfileArgs are the parameters of the UAPI function `Fileman::mkfile`.
+type FilemanMkfileArgs struct {
+	// The new file's name.
+	//
+	// The function fails with these errors:
+	//
+	// * `No name specified.` - You did not pass a name, or passed an empty one.
+	// * `The following character may not be part of a file or directory name: /` - The name contains a slash (`/`).
+	// * `Could not create file "NAME" in PATH: File exists` - A file or directory with that name already exists.
+	//
+	// This parameter is required.
+	Name string `cpanel:"name"`
+
+	// The directory in which to create the file, an absolute path or one relative to the account's home directory.
+	// If you do not use this parameter, the system uses the account's home directory.
+	//
+	// The system places a path outside the home directory, or a symbolic link that points
+	// outside it, under the home directory instead. For example, `/tmp` becomes `/home/user/tmp`. …
+	Path *string `cpanel:"path,omitempty"`
+
+	// The new file's permissions, as one to three octal digits, with or without leading zeros. For example, `755` or `0755`.
+	// The function rejects any other value, such as `1755`, with the `Invalid permissions string: VALUE` error.
+	//
+	// The system applies the value as you pass it, and ignores the account's umask.
+	// If you do not use this parameter, the system uses `0666` minus the account's umask.
+	Permissions *string `cpanel:"permissions,omitempty"`
+
+	// The file template to copy into the new file, by its name in the `/usr/local/cpanel/share/templates` directory.
+	// If you do not use this parameter, or pass an empty value, the function creates an empty file.
+	//
+	// The function fails with these errors:
+	//
+	// * `Invalid file template name: TEMPLATE` - The name contains a slash (`/`).
+	// * `Unable to open template file TEMPLATE: No such file or directory` - No template has that name.
+	//
+	// The system provides these templates: …
+	Template *string `cpanel:"template,omitempty"`
+
+	// Extra carries any additional arguments (e.g. UAPI/WHM meta arguments such as api.filter.*, api.sort.*, api.paginate.*).
+	Extra cpanel.Args `cpanel:"-"`
+}
+
+// Mkfile calls the UAPI function `Fileman::mkfile` — Create a file
+//
+// This function creates a file in the account's home directory, either empty or with the content of one of the system's file templates.
+//
+// This function replaces API 2's `Fileman::mkfile` function and runs the same code. When you call it, the system runs the hooks registered on both the `UAPI::Fileman::mkfile` and the `Api2::Fileman::mkfile` events, so an existing API 2 hook keeps working.
+//
+// **Important:**
+//
+// When you disable the [File Storage role](https://go.cpanel.net/howtouseserverprofiles#roles), the system **disables** this function.
+//
+// **Note:**
+//
+// * The account must have the *File Manager* (`filemanager`) feature.
+// * This function is **not** available in demo mode.
+// * When the system cannot create the file, the error begins with `Could not create file "NAME" in PATH:` and gives the reason, for example `Permission denied`.
+//
+// This function requires an HTTP POST request.
+//
+// Available since cPanel & WHM version cPanel 140.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/cpanel.openapi/manage-files/fileman-mkfile.md
+func (c *FilemanClient) Mkfile(ctx context.Context, args *FilemanMkfileArgs) (*cpanel.UAPIResult[[]FilemanMkfileDataItem], error) {
+	return cpanel.UAPICall[[]FilemanMkfileDataItem](ctx, c.c, http.MethodPost, "Fileman", "mkfile", args)
+}
+
+// FilemanMkfileDataItem is a generated payload type.
+type FilemanMkfileDataItem struct {
+	// The file's name, as you passed it.
+	Name string `json:"name"`
+
+	// The absolute path of the new file's parent directory.
+	Path string `json:"path"`
+
+	// The file's permissions, in four-digit octal format.
+	Permissions string `json:"permissions"`
+}
+
 // FilemanMoveFileArgs are the parameters of the UAPI function `Fileman::move_file`.
 type FilemanMoveFileArgs struct {
-	// The path to move the source to.
+	// The path to move the source to. A destination of `/` or the home directory's path means the home directory itself.
 	//
 	// This parameter is required.
 	Destination string `cpanel:"destination"`
@@ -808,6 +1307,8 @@ type FilemanMoveFileArgs struct {
 // MoveFile calls the UAPI function `Fileman::move_file` — Move a file
 //
 // This function moves a file or directory to a new location. If the destination is an existing directory, the source is moved into it. The function returns an error if the destination already exists.
+//
+// File names may hold characters such as `<`, `>`, `&` and `;`, so encode every name and path the function returns for the context where you display it. Before cPanel & WHM version 140, this function refused a file name that contained `<`, `>` or `;`. It also refused a destination of `/`, and it read the home directory's path as a path inside the home directory.
 //
 // **Important:**
 //
@@ -849,6 +1350,8 @@ type FilemanRenameFileArgs struct {
 //
 // This function changes the name of a file or directory within the same directory. To move a file to a different directory, use the move_file function. The function returns an error if the destination already exists.
 //
+// File names may hold characters such as `<`, `>`, `&` and `;`, so encode every name and path the function returns for the context where you display it. Before cPanel & WHM version 140, this function refused a file name that contained `<`, `>` or `;`.
+//
 // **Important:**
 //
 //	When you disable the [File Storage role](https://go.cpanel.net/howtouseserverprofiles#roles), the system **disables** this function.
@@ -871,7 +1374,10 @@ type FilemanRenameFileData struct {
 
 // FilemanRestoreFromTrashArgs are the parameters of the UAPI function `Fileman::restore_from_trash`.
 type FilemanRestoreFromTrashArgs struct {
-	// The original path of the trashed file or directory.
+	// The trashed file or directory, as one of the following paths. Each may be absolute or relative to the home directory:
+	//
+	// * Its original path. If the account trashed that path more than once, the function restores the most recent copy.
+	// * Its path in the trash directory, such as `/home/username/.trash/unwanted.txt`. The function restores that copy. cPanel 140 and later accept this form. …
 	//
 	// This parameter is required.
 	Path string `cpanel:"path"`
@@ -882,7 +1388,7 @@ type FilemanRestoreFromTrashArgs struct {
 
 // RestoreFromTrash calls the UAPI function `Fileman::restore_from_trash` — Restore a file from the trash
 //
-// This function restores a previously trashed file or directory to its original location. Pass the item's original path. If the path was trashed more than once, the function restores the most recent copy. The function returns an error if the original path already exists.
+// This function restores a previously trashed file or directory to its original location. The function returns an error if the original path already exists.
 //
 // **Important:**
 //
@@ -950,6 +1456,8 @@ type FilemanSaveFileContentArgs struct {
 //
 // This function saves a file in a directory and encodes it in a character set.
 //
+// File names may hold characters such as `<`, `>`, `&` and `;`, so encode every name and path the function returns for the context where you display it. Before cPanel & WHM version 140, this function refused a file name that contained `<`, `>` or `;`.
+//
 // **Important:**
 //
 //	When you disable the [File Storage role](https://go.cpanel.net/howtouseserverprofiles#roles), the system **disables** this function.
@@ -971,6 +1479,176 @@ type FilemanSaveFileContentData struct {
 
 	// The file's new character set.
 	ToCharset string `json:"to_charset"`
+}
+
+// FilemanSearchArgs are the parameters of the UAPI function `Fileman::search`.
+type FilemanSearchArgs struct {
+	// The attributes to return for each entry, separated by a pipe character (`|`).
+	//
+	// * `size` - The size, in bytes.
+	// * `atime` - When the entry was last accessed, in Unix time.
+	// * `mtime` - When the entry was last modified, in Unix time.
+	// * `ctime` - When the entry last changed status, in Unix time.
+	// * `user` - The owner's username.
+	// * `group` - The owner's group name.
+	// * `usage` - The disk space the entry uses, in bytes.
+	// * `type` - The entry's type.
+	// * `mode` - The entry's permissions, as a decimal number. …
+	Attributes *string `cpanel:"attributes,omitempty"`
+
+	// The directory to search, an absolute path or one relative to the account's home directory.
+	// If you do not use this parameter, the function searches the account's home directory.
+	//
+	// The system places a path outside the home directory, or a symbolic link that points
+	// outside it, under the home directory instead. For example, `/tmp` becomes `/home/user/tmp`. …
+	Dir *string `cpanel:"dir,omitempty"`
+
+	// Whether to return each entry's MIME type name.
+	//
+	// * `1` - Return it, in the `mimeinfo` field.
+	// * `0` - Do not return it.
+	//
+	// Possible values: `0`, `1`.
+	//
+	// Defaults to `1`.
+	Mimeinfo *int64 `cpanel:"mimeinfo,omitempty"`
+
+	// Whether to search the directory's subdirectories too.
+	//
+	// * `1` - Search the subdirectories.
+	// * `0` - Search only the directory.
+	//
+	// Possible values: `0`, `1`.
+	//
+	// Defaults to `1`.
+	Recursive *int64 `cpanel:"recursive,omitempty"`
+
+	// A Perl regular expression to match against each file or directory name, without its path.
+	// If you do not use this parameter, or pass an empty value or `0`, the function returns every entry.
+	//
+	// **Important:**
+	//
+	// A complex expression cannot run past the search's time limit. The search stops and returns the entries it found, with a warning. …
+	Regex *string `cpanel:"regex,omitempty"`
+
+	// Extra carries any additional arguments (e.g. UAPI/WHM meta arguments such as api.filter.*, api.sort.*, api.paginate.*).
+	Extra cpanel.Args `cpanel:"-"`
+}
+
+// Search calls the UAPI function `Fileman::search` — Return matching files and directories
+//
+// This function searches a directory for files and directories whose names match a regular expression, and returns their paths, with their MIME type names and the attributes you request.
+//
+// This function replaces API 2's `Fileman::search` function and runs the same code. When you call it, the system runs the hooks registered on both the `UAPI::Fileman::search` and the `Api2::Fileman::search` events, so an existing API 2 hook keeps working.
+//
+// **Important:**
+//
+// When you disable the [File Storage role](https://go.cpanel.net/howtouseserverprofiles#roles), the system **disables** this function.
+//
+// **Note:**
+//
+// * The account must have the *File Manager* (`filemanager`) feature.
+// * This function is **not** available in demo mode.
+// * The function returns the entries in the order it finds them, unsorted.
+// * A search stops after 30 seconds or 10,000 matching entries, whichever comes first. You cannot change these limits. A search that stops early succeeds with a warning and returns the entries it found, even when it found none.
+//
+// Available since cPanel & WHM version cPanel 140.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/cpanel.openapi/manage-files/fileman-search.md
+func (c *FilemanClient) Search(ctx context.Context, args *FilemanSearchArgs) (*cpanel.UAPIResult[[]FilemanSearchDataItem], error) {
+	return cpanel.UAPICall[[]FilemanSearchDataItem](ctx, c.c, http.MethodGet, "Fileman", "search", args)
+}
+
+// FilemanSearchDataItem is a generated payload type.
+type FilemanSearchDataItem struct {
+	// When the entry was last accessed, in Unix time. Returned only when `attributes` includes `atime`.
+	Atime int64 `json:"atime"`
+
+	// When the entry last changed status, in Unix time. Returned only when `attributes` includes `ctime`.
+	Ctime int64 `json:"ctime"`
+
+	// The entry's absolute path.
+	File string `json:"file"`
+
+	// The owner's group name. Returned only when `attributes` includes `group`.
+	Group string `json:"group"`
+
+	// The entry's MIME type name. Returned only when `mimeinfo` is `1`.
+	Mimeinfo string `json:"mimeinfo"`
+
+	// The entry's permissions, as a decimal number. Returned only when `attributes` includes `mode`.
+	Mode int64 `json:"mode"`
+
+	// When the entry was last modified, in Unix time. Returned only when `attributes` includes `mtime`.
+	Mtime int64 `json:"mtime"`
+
+	// The entry's size, in bytes. Returned only when `attributes` includes `size`.
+	Size int64 `json:"size"`
+
+	// The entry's type. Returned only when `attributes` includes `type`.
+	//
+	// * `file`
+	// * `dir`
+	// * `link`
+	// * `char`
+	// * `block`
+	// * `fifo`
+	// * `socket`
+	Type2 string `json:"type"`
+
+	// The disk space the entry uses, in bytes. Returned only when `attributes` includes `usage`.
+	Usage int64 `json:"usage"`
+
+	// The owner's username. Returned only when `attributes` includes `user`.
+	User string `json:"user"`
+}
+
+// FilemanSetPermissionsArgs are the parameters of the UAPI function `Fileman::set_permissions`.
+type FilemanSetPermissionsArgs struct {
+	// The path of the file or directory, relative to the account's home directory or as an absolute path.
+	//
+	// This parameter is required.
+	Path string `cpanel:"path"`
+
+	// The permissions to set, as three or four octal digits. A fourth, leading digit sets the setuid (`4`), setgid (`2`) and sticky (`1`) bits, as cPanel API 2's `Fileman::fileop` function allows.
+	//
+	// This parameter is required.
+	Permissions string `cpanel:"permissions"`
+
+	// Extra carries any additional arguments (e.g. UAPI/WHM meta arguments such as api.filter.*, api.sort.*, api.paginate.*).
+	Extra cpanel.Args `cpanel:"-"`
+}
+
+// SetPermissions calls the UAPI function `Fileman::set_permissions` — Change a file's permissions
+//
+// This function sets the permissions of a file or directory.
+//
+// The function returns an error if the path does not exist, if it is a symbolic link, if its name is `.` or `..` or holds a control character, if it resolves outside the account's home directory or into its `.trash` directory, if the permissions are not three or four octal digits, or if the system cannot change them.
+//
+// This function replaces the `chmod` operation of cPanel API 2's `Fileman::fileop` function. File names may hold characters such as `<`, `>`, `&` and `;`, so encode every path for the context where you display them.
+//
+// When you call this function, the system runs the hooks registered on both the `UAPI::Fileman::set_permissions` and the `Api2::Fileman::fileop` events, so an existing API 2 hook keeps working: a pre-event hook that refuses the call blocks it, and the post-event hook receives the call's `fileop` arguments (`op` is `chmod`) and the row that `fileop` would return.
+//
+// **Important:**
+//
+//   - When you disable the [File Storage role](https://go.cpanel.net/howtouseserverprofiles#roles), the system **disables** this function.
+//   - This function requires the `filemanager` feature.
+//   - You **cannot** call this function in demo mode.
+//
+// Available since cPanel & WHM version cPanel 140.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/cpanel.openapi/manage-files/fileman-set_permissions.md
+func (c *FilemanClient) SetPermissions(ctx context.Context, args *FilemanSetPermissionsArgs) (*cpanel.UAPIResult[FilemanSetPermissionsData], error) {
+	return cpanel.UAPICall[FilemanSetPermissionsData](ctx, c.c, http.MethodGet, "Fileman", "set_permissions", args)
+}
+
+// FilemanSetPermissionsData is a generated payload type.
+type FilemanSetPermissionsData struct {
+	// The absolute path of the file or directory.
+	Path string `json:"path"`
+
+	// The permissions the function set, as four octal digits.
+	Permissions string `json:"permissions"`
 }
 
 // FilemanTranscodeArgs are the parameters of the UAPI function `Fileman::transcode`.
@@ -1042,6 +1720,8 @@ type FilemanTrashFileArgs struct {
 // TrashFile calls the UAPI function `Fileman::trash_file` — Move a file to the trash
 //
 // This function moves a file or directory to the account trash directory and records its original path so that you can restore it later with the restore_from_trash function.
+//
+// File names may hold characters such as `<`, `>`, `&` and `;`, so encode every name and path the function returns for the context where you display it. Before cPanel & WHM version 140, this function refused a file name that contained `<`, `>` or `;`.
 //
 // **Important:**
 //
@@ -1137,13 +1817,14 @@ type FilemanUploadFilesArgs struct {
 //   - The system scans every uploaded file for viruses and rejects an
 //     infected file.
 //   - The system rejects a filename of `.` or `..`, or a filename that
-//     contains control characters or any of the `<`, `>`, `;`, and `/`
-//     characters.
+//     contains a control character or a `/` character. Before cPanel & WHM
+//     version 140, it also rejected a filename that contained `<`, `>` or
+//     `;`.
 //   - If one request contains two files with the same name, the system
 //     renames the second file. For example, `example-2.png`.
 //   - For more information about how to use this function in your custom
 //     code, read our [Use UAPI's `Fileman::upload_files` Function in Custom
-//     Code tutorial](https://go.cpanel.net/tutorial-use-uapis-fileman-upload-files-fun …
+//     Code tutorial …
 //
 // This function requires an HTTP POST request.
 //
@@ -1166,8 +1847,9 @@ func (c *FilemanClient) UploadFiles(ctx context.Context, args *FilemanUploadFile
 //   - The system returns each byte count as a decimal
 //     string with two decimal places, and each inode
 //     count as a number.
-//   - A value that the account's quota does not limit
-//     appears as an infinity symbol (∞).
+//   - A value that the account's quota does not limit,
+//     or that the system cannot read, appears as an
+//     inf …
 type FilemanUploadFilesDataDiskinfo struct {
 	// The largest size, in bytes, that a single uploaded file may reach.
 	FileUploadMaxBytes string `json:"file_upload_max_bytes"`
@@ -1179,22 +1861,22 @@ type FilemanUploadFilesDataDiskinfo struct {
 	FileUploadRemain string `json:"file_upload_remain"`
 
 	// The number of inodes that the account may use.
-	FilesLimit any `json:"fileslimit"`
+	Fileslimit any `json:"fileslimit"`
 
 	// The number of inodes that the account may still use.
-	FilesRemain any `json:"filesremain"`
+	Filesremain any `json:"filesremain"`
 
 	// The number of inodes that the account uses.
-	FilesUsed any `json:"filesused"`
+	Filesused any `json:"filesused"`
 
 	// The disk space, in bytes, that the account may use.
-	SpaceLimit string `json:"spacelimit"`
+	Spacelimit string `json:"spacelimit"`
 
 	// The disk space, in bytes, that the account may still use.
-	SpaceRemain string `json:"spaceremain"`
+	Spaceremain string `json:"spaceremain"`
 
 	// The disk space, in bytes, that the account uses.
-	SpaceUsed string `json:"spaceused"`
+	Spaceused string `json:"spaceused"`
 }
 
 // FilemanUploadFilesDataUploadsItem is a generated payload type.
@@ -1246,4 +1928,71 @@ type FilemanUploadFilesData struct {
 
 	// The number of files that produced warnings.
 	Warned int64 `json:"warned"`
+}
+
+// FilemanViewFileArgs are the parameters of the UAPI function `Fileman::view_file`.
+type FilemanViewFileArgs struct {
+	// The file's name, in the `dir` directory.
+	//
+	// This parameter is required.
+	File string `cpanel:"file"`
+
+	// The directory that contains the file. If you do not use this parameter, the function looks in the account's home directory.
+	Dir *string `cpanel:"dir,omitempty"`
+
+	// Extra carries any additional arguments (e.g. UAPI/WHM meta arguments such as api.filter.*, api.sort.*, api.paginate.*).
+	Extra cpanel.Args `cpanel:"-"`
+}
+
+// ViewFile calls the UAPI function `Fileman::view_file` — Return a file's contents for viewing
+//
+// This function returns what the File Manager's view page shows for one file: the file's text or an archive's file listing, how to show the file, what kind of file it is, and its MIME type. It changes nothing.
+//
+// The data is raw, unencoded text, as the file or the listing command holds it. The caller encodes each field for where it shows it, for example with HTML encoding in a web page. The `content`, `file`, `description`, `dir` and `path` values come from the account's files and directory names, so treat them as untrusted.
+//
+// The `view` value says how to show the file. The checks run in the order API 2's `Fileman::viewfile` runs them:
+//
+// * `listing` - A `.tar.gz`, `.tgz`, `.tar.Z`, `.tar`, zip (by name or content), `.bz2`, `.rpm` or `.deb` file. The `content` value is the archive's listing (`tar -tv`, `unzip -l`, `rpm -qip` or `dpkg-deb` output). The listing command's error output is included too, so for a corrupt archive or a `.bz2` file that is not a tar archive, `content` can hold an error message. A listing stops at 1 MiB (1,048,576 bytes) or after 30 seconds, whichever comes first, as in API 2. The function then returns the listing it read, with any text after its last line break dropped, and a warning that names the limit. A listing with no line break keeps its first 1 MiB, which can end inside a character.
+// * `image` - An image. The function returns no `content`; show the image from the account's `/viewer/` URL for the file.
+// * `text` - A text file of 1 MiB (1,048,576 bytes) o …
+//
+// Available since cPanel & WHM version cPanel 140.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/cpanel.openapi/manage-files/fileman-view_file.md
+func (c *FilemanClient) ViewFile(ctx context.Context, args *FilemanViewFileArgs) (*cpanel.UAPIResult[FilemanViewFileData], error) {
+	return cpanel.UAPICall[FilemanViewFileData](ctx, c.c, http.MethodGet, "Fileman", "view_file", args)
+}
+
+// FilemanViewFileData is a generated payload type.
+type FilemanViewFileData struct {
+	// The file's text when `view` is `text`, or the listing command's output when `view` is `listing`, which can include its error output, as raw, unencoded text. A listing stops at 1 MiB or 30 seconds, with a warning. For any other `view` value, this value is `null`.
+	Content *string `json:"content"`
+
+	// What the `file` command reports the file to be.
+	Description string `json:"description"`
+
+	// The absolute path to the directory that contains the file.
+	Dir string `json:"dir"`
+
+	// The file's name.
+	File string `json:"file"`
+
+	// The file's MIME type with its slash replaced by a hyphen, the name of the file's MIME type icon.
+	Mimename string `json:"mimename"`
+
+	// The file's MIME type, from its extension.
+	Mimetype string `json:"mimetype"`
+
+	// The absolute path to the file.
+	Path string `json:"path"`
+
+	// How to show the file.
+	//
+	// * `listing` - An archive. `content` is its listing, or the listing command's error output.
+	// * `image` - An image. Show it from the account's `/viewer/` URL.
+	// * `text` - A text file. `content` is its text.
+	// * `embed` - Any other file. Show it from the account's `/viewer/` URL.
+	//
+	// Possible values: `listing`, `image`, `text`, `embed`.
+	View string `json:"view"`
 }

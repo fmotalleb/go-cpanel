@@ -511,13 +511,13 @@ func (c *Client) IPv6RangeUsage(ctx context.Context, args *IPv6RangeUsageArgs) (
 
 // The IPv6 address range's information.
 type IPv6RangeUsageDataUsage struct {
-	// The number of reserved IPv6 addresses.
+	// The number of IPv6 addresses in the range that the system reserves and will not assign. The system reserves addresses that fall inside a disabled range and the server's shared IPv6 address.
 	ForBIDDen int64 `json:"forbidden"`
 
-	// The number of available IPv6 addresses.
+	// The number of IPv6 addresses in the range that are available for assignment. An address that the system assigned to an account and that also falls inside a disabled range counts toward both the `used` and `forbidden` return fields, so in that case this value is a lower bound. For a very large range, such as a `/64`, this value is larger than the maximum integer that the system can represent exactl …
 	Free int64 `json:"free"`
 
-	// The number of assigned IPv6 addresses.
+	// The number of IPv6 addresses in the range that the system assigned to accounts. Accounts that use the shared IPv6 address count as one assigned address.
 	Used int64 `json:"used"`
 }
 
@@ -702,11 +702,33 @@ type SetSiteIPArgs struct {
 
 // SetSiteIP calls the WHM API 1 function `setsiteip` — Update domain or cPanel account IP address
 //
-// This function changes a site's or account's IP address.
+// This function changes a website's or a cPanel account's IP address and renames the account's temporary domains to match the new IP address.
 //
 // Available since cPanel & WHM version 11.
 //
 // Documentation: https://api.docs.cpanel.net/specifications/whm.openapi/ipv4-address-settings/accounts-setsiteip.md
-func (c *Client) SetSiteIP(ctx context.Context, args *SetSiteIPArgs) (*cpanel.WHMResult[json.RawMessage], error) {
-	return cpanel.WHMCall[json.RawMessage](ctx, c.c, http.MethodGet, "setsiteip", args)
+func (c *Client) SetSiteIP(ctx context.Context, args *SetSiteIPArgs) (*cpanel.WHMResult[SetSiteIPData], error) {
+	return cpanel.WHMCall[SetSiteIPData](ctx, c.c, http.MethodGet, "setsiteip", args)
+}
+
+// SetSiteIPDataRenamedTemporaryDomainsItem is a generated payload type.
+type SetSiteIPDataRenamedTemporaryDomainsItem struct {
+	// The temporary domain's new name.
+	NewDomain string `json:"new_domain"`
+
+	// The temporary domain's previous name.
+	OldDomain string `json:"old_domain"`
+}
+
+// SetSiteIPData is a generated payload type.
+type SetSiteIPData struct {
+	// The cPanel account's temporary domains that the function renamed to match the new IP address.
+	RenamedTemporaryDomains []SetSiteIPDataRenamedTemporaryDomainsItem `json:"renamed_temporary_domains"`
+
+	// Messages about the temporary domains that the function could not rename.
+	//
+	// **Note:**
+	//
+	// These messages do not affect whether the function succeeded in changing the IP address.
+	Warnings []string `json:"warnings"`
 }

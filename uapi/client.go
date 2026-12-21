@@ -158,6 +158,12 @@ type DCVClient struct{ c *cpanel.Client }
 // DCV returns the client for the UAPI `DCV` module.
 func (c *Client) DCV() *DCVClient { return &DCVClient{c: c.c} }
 
+// DenyIPClient wraps calls to the UAPI `DenyIp` module.
+type DenyIPClient struct{ c *cpanel.Client }
+
+// DenyIP returns the client for the UAPI `DenyIp` module.
+func (c *Client) DenyIP() *DenyIPClient { return &DenyIPClient{c: c.c} }
+
 // DirectoryIndexesClient wraps calls to the UAPI `DirectoryIndexes` module.
 type DirectoryIndexesClient struct{ c *cpanel.Client }
 
@@ -177,6 +183,12 @@ type DirectoryProtectionClient struct{ c *cpanel.Client }
 func (c *Client) DirectoryProtection() *DirectoryProtectionClient {
 	return &DirectoryProtectionClient{c: c.c}
 }
+
+// DiskUsageClient wraps calls to the UAPI `DiskUsage` module.
+type DiskUsageClient struct{ c *cpanel.Client }
+
+// DiskUsage returns the client for the UAPI `DiskUsage` module.
+func (c *Client) DiskUsage() *DiskUsageClient { return &DiskUsageClient{c: c.c} }
 
 // DNSClient wraps calls to the UAPI `DNS` module.
 type DNSClient struct{ c *cpanel.Client }
@@ -240,6 +252,12 @@ type EmailAuthClient struct{ c *cpanel.Client }
 // EmailAuth returns the client for the UAPI `EmailAuth` module.
 func (c *Client) EmailAuth() *EmailAuthClient { return &EmailAuthClient{c: c.c} }
 
+// EncodingClient wraps calls to the UAPI `Encoding` module.
+type EncodingClient struct{ c *cpanel.Client }
+
+// Encoding returns the client for the UAPI `Encoding` module.
+func (c *Client) Encoding() *EncodingClient { return &EncodingClient{c: c.c} }
+
 // ExternalAuthenticationClient wraps calls to the UAPI `ExternalAuthentication` module.
 type ExternalAuthenticationClient struct{ c *cpanel.Client }
 
@@ -265,6 +283,12 @@ type FilemanClient struct{ c *cpanel.Client }
 
 // Fileman returns the client for the UAPI `Fileman` module.
 func (c *Client) Fileman() *FilemanClient { return &FilemanClient{c: c.c} }
+
+// FstestClient wraps calls to the UAPI `FSTest` module.
+type FstestClient struct{ c *cpanel.Client }
+
+// Fstest returns the client for the UAPI `FSTest` module.
+func (c *Client) Fstest() *FstestClient { return &FstestClient{c: c.c} }
 
 // FTPClient wraps calls to the UAPI `Ftp` module.
 type FTPClient struct{ c *cpanel.Client }
@@ -338,6 +362,14 @@ type MarketClient struct{ c *cpanel.Client }
 // Market returns the client for the UAPI `Market` module.
 func (c *Client) Market() *MarketClient { return &MarketClient{c: c.c} }
 
+// MeridianExtensionClient wraps calls to the UAPI `MeridianExtension` module.
+type MeridianExtensionClient struct{ c *cpanel.Client }
+
+// MeridianExtension returns the client for the UAPI `MeridianExtension` module.
+func (c *Client) MeridianExtension() *MeridianExtensionClient {
+	return &MeridianExtensionClient{c: c.c}
+}
+
 // MimeClient wraps calls to the UAPI `Mime` module.
 type MimeClient struct{ c *cpanel.Client }
 
@@ -355,6 +387,12 @@ type MysqlClient struct{ c *cpanel.Client }
 
 // Mysql returns the client for the UAPI `Mysql` module.
 func (c *Client) Mysql() *MysqlClient { return &MysqlClient{c: c.c} }
+
+// NewsClient wraps calls to the UAPI `News` module.
+type NewsClient struct{ c *cpanel.Client }
+
+// News returns the client for the UAPI `News` module.
+func (c *Client) News() *NewsClient { return &NewsClient{c: c.c} }
 
 // NginxCachingClient wraps calls to the UAPI `NginxCaching` module.
 type NginxCachingClient struct{ c *cpanel.Client }
@@ -391,6 +429,12 @@ type PassengerAppsClient struct{ c *cpanel.Client }
 
 // PassengerApps returns the client for the UAPI `PassengerApps` module.
 func (c *Client) PassengerApps() *PassengerAppsClient { return &PassengerAppsClient{c: c.c} }
+
+// PasswdClient wraps calls to the UAPI `Passwd` module.
+type PasswdClient struct{ c *cpanel.Client }
+
+// Passwd returns the client for the UAPI `Passwd` module.
+func (c *Client) Passwd() *PasswdClient { return &PasswdClient{c: c.c} }
 
 // PasswdStrengthClient wraps calls to the UAPI `PasswdStrength` module.
 type PasswdStrengthClient struct{ c *cpanel.Client }

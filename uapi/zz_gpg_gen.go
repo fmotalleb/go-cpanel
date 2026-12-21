@@ -128,7 +128,7 @@ type GPGGenerateKeyArgs struct {
 	// This will default to one year from the current date.
 	Expire *string `cpanel:"expire,omitempty"`
 
-	// The new key's size, in bytes.
+	// The new key's size, in bits.
 	//
 	// **Note:**
 	//

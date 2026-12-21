@@ -558,7 +558,7 @@ type LangPHPPHPINISetUserContentArgs struct {
 	//
 	//  If you set this parameter to `vhost`, you **must** also include the `vhost` parameter.
 	//
-	// Possible values: `host`, `vhost`.
+	// Possible values: `home`, `vhost`.
 	//
 	// This parameter is required.
 	Type2 string `cpanel:"type"`

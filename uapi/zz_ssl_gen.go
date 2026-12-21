@@ -1266,8 +1266,8 @@ type SSLGenerateKeyArgs struct {
 
 	// The key's type.
 	//
-	// * `system` — The system's default value.
-	// * `rsa-2048` — 2,408-bit RSA.
+	// * `default` — The user's default key type.
+	// * `rsa-2048` — 2,048-bit RSA.
 	// * `rsa-4096` — 4,096-bit RSA.
 	// * `ecdsa-prime256v1` — ECDSA prime256v1 ("P-256").
 	// * `ecdsa-secp384r1` — ECDSA secp384r1 ("P-384").

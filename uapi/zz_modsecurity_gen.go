@@ -30,7 +30,7 @@ func (c *ModSecurityClient) DisableAllDomains(ctx context.Context, extra ...cpan
 // ModSecurityDisableAllDomainsDataItem is a generated payload type.
 type ModSecurityDisableAllDomainsDataItem struct {
 	// An array of domains that your changes to a selected domain affect.
-	DependEncies []string `json:"dependencies"`
+	Dependencies []string `json:"dependencies"`
 
 	// The cPanel account's domain.
 	Domain string `json:"domain"`
@@ -104,7 +104,7 @@ func (c *ModSecurityClient) EnableAllDomains(ctx context.Context, extra ...cpane
 // ModSecurityEnableAllDomainsDataItem is a generated payload type.
 type ModSecurityEnableAllDomainsDataItem struct {
 	// An array of domains that your changes to a selected domain affect.
-	DependEncies []string `json:"dependencies"`
+	Dependencies []string `json:"dependencies"`
 
 	// The cPanel account's domain.
 	Domain string `json:"domain"`
@@ -203,7 +203,7 @@ func (c *ModSecurityClient) ListDomains(ctx context.Context, extra ...cpanel.Arg
 // ModSecurityListDomainsDataItem is a generated payload type.
 type ModSecurityListDomainsDataItem struct {
 	// An array of domains that your changes to a selected domain affect.
-	DependEncies []string `json:"dependencies"`
+	Dependencies []string `json:"dependencies"`
 
 	// The cPanel account's domain.
 	Domain string `json:"domain"`

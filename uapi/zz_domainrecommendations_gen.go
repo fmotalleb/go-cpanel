@@ -39,7 +39,7 @@ type DomainRecommendationsDomainAvailabilityArgs struct {
 
 // DomainAvailability calls the UAPI function `DomainRecommendations::domain_availability` — Check whether a domain is available for registration
 //
-// This function checks whether a specific domain name is available for registration through the configured domain store.
+// This function checks whether a specific domain name is available for registration through the account's domain store.
 //
 // The system caches the results for up to two minutes per domain. Use the `use_cache=0` option to bypass the cache and force a live request.
 //
@@ -124,7 +124,7 @@ type PricingPeriod struct {
 }
 
 // An object containing the domain availability result
-// from the configured domain store.
+// from the account's domain store.
 type DomainRecommendationsDomainAvailabilityData struct {
 	// The fully-qualified domain name (FQDN) that the function checked.
 	DomainName string `json:"domain_name"`
@@ -153,7 +153,7 @@ type DomainRecommendationsDomainAvailabilityData struct {
 	IsPremium bool `json:"is_premium"`
 
 	// Whether the TLD is available for registration
-	// through the configured store.
+	// through the account's store.
 	//
 	// * `true` — The TLD is available.
 	// * `false` — The TLD is not available.
@@ -217,7 +217,7 @@ type DomainRecommendationsDomainSuggestionsArgs struct {
 //
 // This function returns available domain name suggestions and their registration pricing for a given search term.
 //
-// The system retrieves the results from the configured domain store and caches them for up to two minutes per unique combination of `search_field`, `page`, `page_size`, and the requested `tld` list. Use the `use_cache=0` option to bypass the cache and force a live request.
+// The system retrieves the results from the account's domain store and caches them for up to two minutes per unique combination of `search_field`, `page`, `page_size`, and the requested `tld` list. Use the `use_cache=0` option to bypass the cache and force a live request.
 //
 // **Note:**
 //
@@ -374,7 +374,13 @@ type DomainRecommendationsPurchaseDomainArgs struct {
 
 // PurchaseDomain calls the UAPI function `DomainRecommendations::purchase_domain` — Get a URL to purchase a domain
 //
-// This function returns a URL for the configured domain store's checkout page. This URL allows the user to complete the purchase of a domain name.
+// This function returns a URL for the account's domain store checkout page. This URL allows the user to complete the purchase of a domain name.
+//
+// If the account has a WHMCS integration link (a link that the hosting provider created to connect the account to their WHMCS installation), the store is that WHMCS installation, as long as it responds and supports domain registration (WHMCS 9 or later). Otherwise, the store is the server's configured store.
+//
+// **Important:**
+//
+// When the account owner calls this function and the store is their linked WHMCS installation, the URL that this function returns contains a single-use sign-in credential. Treat the URL as a password, and do not log, store, or share it. Team users (users that the account owner adds in cPanel's *Manage Team* interface) never receive a signed-in URL.
 //
 // **Note:**
 //
@@ -389,7 +395,9 @@ func (c *DomainRecommendationsClient) PurchaseDomain(ctx context.Context, args *
 
 // An object that contains the URL to complete the domain purchase.
 type DomainRecommendationsPurchaseDomainData struct {
-	// The URL to redirect the user to in order to complete the domain purchase through the configured store.
+	// The URL to redirect the user to in order to complete the domain purchase through the store.
+	//
+	// When the account owner calls this function and the store is their linked WHMCS installation, the URL may include a single-use `access_token` query parameter. Anyone who opens the URL can sign in to the account's WHMCS client area. Do not log, store, or share it. …
 	PurchaseURL string `json:"purchase_url"`
 }
 
@@ -411,7 +419,7 @@ type DomainRecommendationsSupportedTldsArgs struct {
 
 // SupportedTlds calls the UAPI function `DomainRecommendations::supported_tlds` — List the TLDs supported by the domain store
 //
-// This function returns the list of top-level domains (TLDs) that the configured domain store supports for registration.
+// This function returns the list of top-level domains (TLDs) that the account's domain store supports for registration.
 //
 // The system caches the results for up to two minutes. Use the `use_cache=0` option to bypass the cache and force a live request.
 //
@@ -429,7 +437,7 @@ func (c *DomainRecommendationsClient) SupportedTlds(ctx context.Context, args *D
 // An object containing the list of supported TLDs.
 type DomainRecommendationsSupportedTldsData struct {
 	// An array of top-level domain (TLD) strings that the
-	// configured store supports for registration.
+	// account's store supports for registration.
 	//
 	// Each entry is a TLD string without a leading dot
 	// (for example, `com`, `net`, `org`).

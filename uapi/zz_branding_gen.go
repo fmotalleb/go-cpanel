@@ -224,6 +224,14 @@ type BrandingGetAvailableApplicationsDataGroupsItemItemsItem struct {
 	// The application's icon in Base64 format.
 	Base64PngImage string `json:"base64_png_image"`
 
+	// Marks the item as deprecated. When set to a
+	// truthy value, the interface displays a
+	// "Deprecated" badge on the item's tile.
+	//
+	// This optional field is only present when the
+	// theme's `dynamicui.conf` sets it for the item.
+	DePreCATed string `json:"deprecated"`
+
 	// A feature name. The icon **only** displays if the cPanel user can access this feature.
 	Feature string `json:"feature"`
 

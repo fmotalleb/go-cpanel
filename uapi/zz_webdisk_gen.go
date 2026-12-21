@@ -12,6 +12,117 @@ import (
 	cpanel "github.com/fmotalleb/go-cpanel"
 )
 
+// WebDiskAddUserArgs are the parameters of the UAPI function `WebDisk::add_user`.
+type WebDiskAddUserArgs struct {
+	// The Web Disk account's domain, one of the cPanel account's domains.
+	//
+	// This parameter is required.
+	Domain string `cpanel:"domain"`
+
+	// The Web Disk account's directory, relative to the cPanel account's home directory. The function creates it if it does not exist. It may not contain a colon (`:`).
+	//
+	// This parameter is required.
+	Homedir string `cpanel:"homedir"`
+
+	// The Web Disk account's password. It must meet the server's required password strength for Web Disk accounts; UAPI's `PasswdStrength::get_required_strength` function returns it, with `app=webdisk`.
+	//
+	// This parameter is required.
+	Password string `cpanel:"password"`
+
+	// The Web Disk account's username, without the domain. It may contain only letters, numbers, periods, hyphens and underscores. The function removes `@`, `+` and whitespace characters before it checks the username.
+	//
+	// This parameter is required.
+	User string `cpanel:"user"`
+
+	// Whether to enable Digest Authentication for the Web Disk account.
+	//
+	// * `1` - Enable.
+	// * `0` - Disable.
+	//
+	// Some operating systems require Digest Authentication to connect to Web Disk over an unencrypted connection.
+	//
+	// Possible values: `0`, `1`.
+	//
+	// Defaults to `0`.
+	Enabledigest *int64 `cpanel:"enabledigest,omitempty"`
+
+	// The Web Disk account's access to its directory.
+	//
+	// * `rw` - Read and write.
+	// * `ro` - Read only.
+	//
+	// Possible values: `rw`, `ro`.
+	//
+	// Defaults to `rw`.
+	Perms *string `cpanel:"perms,omitempty"`
+
+	// Whether the function creates the directory with permissions that only the cPanel account can read.
+	//
+	// * `1` - `0700` permissions.
+	// * `0` - `0755` permissions.
+	//
+	// The function also sets these permissions on a directory that already exists, except the cPanel account's home directory and its `public_html` directory, whose permissions it does not change.
+	//
+	// Possible values: `0`, `1`.
+	//
+	// Defaults to `0`.
+	Private *int64 `cpanel:"private,omitempty"`
+
+	// Extra carries any additional arguments (e.g. UAPI/WHM meta arguments such as api.filter.*, api.sort.*, api.paginate.*).
+	Extra cpanel.Args `cpanel:"-"`
+}
+
+// AddUser calls the UAPI function `WebDisk::add_user` — Create a Web Disk account
+//
+// This function creates a Web Disk account, `user@domain`, with access to one directory in the cPanel account's home directory. It writes the account's entries to the `~/etc/webdav/passwd` and `~/etc/webdav/shadow` files and creates the directory if it does not exist.
+//
+// This function replaces API 2's `WebDisk::addwebdisk` function and runs the same code. Unlike the API 2 function, it never prints a message: a weak password is an error in the `errors` field.
+//
+// When you call it, the system runs the hooks registered on both the `UAPI::WebDisk::add_user` and the `Api2::WebDisk::addwebdisk` events, so an existing API 2 hook keeps working: a pre-event hook that refuses the call blocks it, and the post-event hook receives the row API 2's `addwebdisk` would return (none when the call fails).
+//
+// **Important:**
+//
+// When you disable the [Web Disk role](https://go.cpanel.net/serverroles), the system **disables** this function.
+//
+// **Note:** …
+//
+// This function requires an HTTP POST request.
+//
+// Available since cPanel & WHM version cPanel 140.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/cpanel.openapi/webdisk-settings/webdisk-add_user.md
+func (c *WebDiskClient) AddUser(ctx context.Context, args *WebDiskAddUserArgs) (*cpanel.UAPIResult[WebDiskAddUserData], error) {
+	return cpanel.UAPICall[WebDiskAddUserData](ctx, c.c, http.MethodPost, "WebDisk", "add_user", args)
+}
+
+// WebDiskAddUserData is a generated payload type.
+type WebDiskAddUserData struct {
+	// The Web Disk account's domain.
+	Domain string `json:"domain"`
+
+	// Whether Digest Authentication is enabled for the Web Disk account.
+	//
+	// * `1` - Enabled.
+	// * `0` - Disabled.
+	//
+	// Possible values: `0`, `1`.
+	Enabledigest int64 `json:"enabledigest"`
+
+	// The Web Disk account's login name, `user@domain`.
+	Login string `json:"login"`
+
+	// The Web Disk account's access to its directory.
+	//
+	// * `rw` - Read and write.
+	// * `ro` - Read only.
+	//
+	// Possible values: `rw`, `ro`.
+	Perms string `json:"perms"`
+
+	// The Web Disk account's username, without the domain.
+	User string `json:"user"`
+}
+
 // WebDiskDeleteUserArgs are the parameters of the UAPI function `WebDisk::delete_user`.
 type WebDiskDeleteUserArgs struct {
 	// Whether to recursively delete the Web Disk account's folder and all of its contents.
@@ -48,9 +159,142 @@ func (c *WebDiskClient) DeleteUser(ctx context.Context, args *WebDiskDeleteUserA
 	return cpanel.UAPICall[json.RawMessage](ctx, c.c, http.MethodGet, "WebDisk", "delete_user", args)
 }
 
+// WebDiskListUsersArgs are the parameters of the UAPI function `WebDisk::list_users`.
+type WebDiskListUsersArgs struct {
+	// A Perl regular expression. The function lists only the Web Disk accounts whose login name (`user@domain`) it matches, ignoring case. If you do not use this parameter, the function lists every Web Disk account.
+	//
+	// **Note:**
+	//
+	// The function ignores the value `0`.
+	Regex *string `cpanel:"regex,omitempty"`
+
+	// Extra carries any additional arguments (e.g. UAPI/WHM meta arguments such as api.filter.*, api.sort.*, api.paginate.*).
+	Extra cpanel.Args `cpanel:"-"`
+}
+
+// ListUsers calls the UAPI function `WebDisk::list_users` — List the Web Disk accounts
+//
+// This function lists the cPanel account's Web Disk accounts, sorted by login name, with each account's directory, access, ports and whether it has Digest Authentication. It returns no passwords or password hashes.
+//
+// This function replaces API 2's `WebDisk::listwebdisks` function and runs the same code. When you call it, the system runs the hooks registered on both the `UAPI::WebDisk::list_users` and the `Api2::WebDisk::listwebdisks` events, so an existing API 2 hook keeps working: a pre-event hook that refuses the call blocks it, and the post-event hook receives the rows API 2's `listwebdisks` would return (none when the call fails).
+//
+// **Important:**
+//
+// When you disable the [Web Disk role](https://go.cpanel.net/serverroles), the system **disables** this function.
+//
+// **Note:** …
+//
+// Available since cPanel & WHM version cPanel 140.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/cpanel.openapi/webdisk-settings/webdisk-list_users.md
+func (c *WebDiskClient) ListUsers(ctx context.Context, args *WebDiskListUsersArgs) (*cpanel.UAPIResult[[]WebDiskListUsersDataItem], error) {
+	return cpanel.UAPICall[[]WebDiskListUsersDataItem](ctx, c.c, http.MethodGet, "WebDisk", "list_users", args)
+}
+
+// WebDiskListUsersDataItem is a generated payload type.
+type WebDiskListUsersDataItem struct {
+	// The Web Disk account's domain, or the Web Disk proxy subdomain when the server uses proxy subdomains.
+	Domain string `json:"domain"`
+
+	// Whether Digest Authentication is enabled for the Web Disk account.
+	//
+	// * `1` - Enabled.
+	// * `0` - Disabled.
+	// * `null` - The account has no entry in the `~/etc/webdav/shadow` file.
+	//
+	// Possible values: `0`, `1`.
+	HasDigest *int64 `json:"hasdigest"`
+
+	// The absolute path to the Web Disk account's directory.
+	Homedir string `json:"homedir"`
+
+	// The Web Disk account's login name, `user@domain`.
+	Login string `json:"login"`
+
+	// The port for unencrypted Web Disk connections.
+	Mainport string `json:"mainport"`
+
+	// The Web Disk account's access to its directory.
+	//
+	// * `rw` - Read and write.
+	// * `ro` - Read only.
+	//
+	// Possible values: `rw`, `ro`.
+	Perms string `json:"perms"`
+
+	// Whether only the cPanel account can read the directory.
+	//
+	// * `1` - Only the cPanel account, or the directory does not exist or is not inside the home directory.
+	// * `0` - Everyone can read it.
+	//
+	// Possible values: `0`, `1`.
+	Private int64 `json:"private"`
+
+	// The Web Disk account's directory, relative to the cPanel account's home directory.
+	Reldir string `json:"reldir"`
+
+	// The port for SSL Web Disk connections.
+	Sslport string `json:"sslport"`
+
+	// The Web Disk account's username, without the domain.
+	User string `json:"user"`
+}
+
+// WebDiskSetDigestAuthArgs are the parameters of the UAPI function `WebDisk::set_digest_auth`.
+type WebDiskSetDigestAuthArgs struct {
+	// The Web Disk account's username.
+	//
+	// This parameter is required.
+	Login string `cpanel:"login"`
+
+	// Another name for the `enabledigest` parameter. When you pass both, the function uses this one.
+	//
+	// Possible values: `0`, `1`.
+	DigestAuth *int64 `cpanel:"digestauth,omitempty"`
+
+	// Whether to enable Digest Authentication.
+	//
+	// * `1` - Enable Digest Authentication.
+	// * `0` - Disable Digest Authentication.
+	//
+	// You must pass either this or the `digestauth` parameter.
+	//
+	// Possible values: `0`, `1`.
+	Enabledigest *int64 `cpanel:"enabledigest,omitempty"`
+
+	// The Web Disk account's current password. The function requires it when you enable Digest Authentication, and fails if it is missing or does not match. The function ignores it when you disable Digest Authentication. Send the password with the HTTP POST method, never in a URL.
+	Password *string `cpanel:"password,omitempty"`
+
+	// Extra carries any additional arguments (e.g. UAPI/WHM meta arguments such as api.filter.*, api.sort.*, api.paginate.*).
+	Extra cpanel.Args `cpanel:"-"`
+}
+
+// SetDigestAuth calls the UAPI function `WebDisk::set_digest_auth` — Update Digest Authentication for Web Disk account
+//
+// This function enables or disables Digest Authentication for one of the cPanel account's Web Disk accounts. Some Web Disk clients, such as the one built into Windows®, need it to connect.
+//
+// To enable or disable Digest Authentication for the cPanel account's own Web Disk login, use UAPI's `Passwd::set_digest_auth` function.
+//
+// This function replaces API 2's `WebDisk::set_digest_auth` function and uses the same code. When you call this function, the system runs the hooks from both the `UAPI::WebDisk::set_digest_auth` and `Api2::WebDisk::set_digest_auth` events, so existing API 2 hooks will keep working.
+//
+// **Important:**
+//
+// * When you disable the [Web Disk role](https://go.cpanel.net/serverroles), the system **disables** this function.
+// * The account must have the *Web Disk* (`webdisk`) feature. A team user may call it only when one of the team user's roles grants that feature; the default role does not.
+// * This function is **not** available in demo mode.
+//
+// This function requires an HTTP POST request.
+//
+// Available since cPanel & WHM version cPanel 140.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/cpanel.openapi/webdisk-settings/webdisk-set_digest_auth.md
+func (c *WebDiskClient) SetDigestAuth(ctx context.Context, args *WebDiskSetDigestAuthArgs) (*cpanel.UAPIResult[json.RawMessage], error) {
+	return cpanel.UAPICall[json.RawMessage](ctx, c.c, http.MethodPost, "WebDisk", "set_digest_auth", args)
+}
+
 // WebDiskSetHomedirArgs are the parameters of the UAPI function `WebDisk::set_homedir`.
 type WebDiskSetHomedirArgs struct {
-	// The Web Disk account's home directory.
+	// The Web Disk account's home directory. It may not contain a colon (`:`) or be a symbolic link to a path that contains one. The function fails when the system cannot create the directory.
 	//
 	// This parameter is required.
 	Homedir string `cpanel:"homedir"`
@@ -64,6 +308,8 @@ type WebDiskSetHomedirArgs struct {
 	//
 	// * `1` - Private (`0700`)
 	// * `0` - Public (`0755`)
+	//
+	// The function does not change the permissions of the cPanel account's home directory or its `public_html` directory.
 	//
 	// Possible values: `0`, `1`.
 	//
@@ -85,8 +331,18 @@ type WebDiskSetHomedirArgs struct {
 // Available since cPanel & WHM version cPanel 54.
 //
 // Documentation: https://api.docs.cpanel.net/specifications/cpanel.openapi/webdisk-settings/webdisk-set_homedir.md
-func (c *WebDiskClient) SetHomedir(ctx context.Context, args *WebDiskSetHomedirArgs) (*cpanel.UAPIResult[json.RawMessage], error) {
-	return cpanel.UAPICall[json.RawMessage](ctx, c.c, http.MethodGet, "WebDisk", "set_homedir", args)
+func (c *WebDiskClient) SetHomedir(ctx context.Context, args *WebDiskSetHomedirArgs) (*cpanel.UAPIResult[WebDiskSetHomedirData], error) {
+	return cpanel.UAPICall[WebDiskSetHomedirData](ctx, c.c, http.MethodGet, "WebDisk", "set_homedir", args)
+}
+
+// WebDiskSetHomedirData is a generated payload type.
+type WebDiskSetHomedirData struct {
+	// The directory the system stored, relative to the cPanel account's home directory, without a leading slash.
+	//
+	// **Note:**
+	//
+	// The system can store a directory other than the one in the `homedir` parameter. For example, it stores `../../etc` as `etc`.
+	Reldir string `json:"reldir"`
 }
 
 // WebDiskSetPasswordArgs are the parameters of the UAPI function `WebDisk::set_password`.
@@ -117,7 +373,7 @@ type WebDiskSetPasswordArgs struct {
 
 // SetPassword calls the UAPI function `WebDisk::set_password` — Update Web Disk account password
 //
-// This function changes the Web Disk account's password.
+// This function changes the Web Disk account's password. It fails, and changes nothing, when the account does not exist or when the password is weaker than the server's required strength for Web Disk accounts. When both are true, the function returns the password strength error.
 //
 // **Important:**
 //

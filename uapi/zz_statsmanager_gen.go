@@ -56,9 +56,10 @@ type StatsManagerGetConfigurationDataItemAnalyzeRsItem struct {
 	//
 	// - `analog` - Analog weblog analyzer.
 	// - `awstats` - AWStats weblog analyzer.
+	// - `goaccess` - GoAccess weblog analyzer.
 	// - `webalizer` - The Webalizer weblog analyzer.
 	//
-	// Possible values: `analog`, `awstats`, `webalizer`.
+	// Possible values: `analog`, `awstats`, `goaccess`, `webalizer`.
 	Name string `json:"name"`
 }
 
@@ -121,9 +122,10 @@ type StatsManagerSaveConfigurationDataItemAnalyzeRsItem struct {
 	//
 	// - `analog` - Analog weblog analyzer.
 	// - `awstats` - AWStats weblog analyzer.
+	// - `goaccess` - GoAccess weblog analyzer.
 	// - `webalizer` - The Webalizer weblog analyzer.
 	//
-	// Possible values: `analog`, `awstats`, `webalizer`.
+	// Possible values: `analog`, `awstats`, `goaccess`, `webalizer`.
 	Name string `json:"name"`
 }
 

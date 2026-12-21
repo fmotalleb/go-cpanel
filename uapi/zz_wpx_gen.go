@@ -289,6 +289,146 @@ type WpxCreateWebsiteData struct {
 	TaskID string `json:"task_id"`
 }
 
+// WpxEditNovaForWordPressWebsiteArgs are the parameters of the UAPI function `WPX::edit_nova_for_wordpress_website`.
+type WpxEditNovaForWordPressWebsiteArgs struct {
+	// A domain of the cPanel account that has the WordPress site, with no
+	// scheme, port or path. The system converts the name to lower case. A
+	// leading `www.` is ignored when the rest is a domain of the account.
+	// A parked domain opens the site of the domain that it is parked on.
+	//
+	// This parameter is required.
+	Domain string `cpanel:"domain"`
+
+	// The color scheme that Nova opens with.
+	//
+	// - `light` - The light color scheme.
+	// - `dark` - The dark color scheme.
+	// - `auto` - The color scheme of the user's device.
+	//
+	// If you do not send this parameter, or you send an empty value or
+	// a value that is not in this list, Nova selects the color scheme.
+	//
+	// Possible values: `light`, `dark`, `auto`.
+	ColorScheme *string `cpanel:"colorScheme,omitempty"`
+
+	// Extra carries any additional arguments (e.g. UAPI/WHM meta arguments such as api.filter.*, api.sort.*, api.paginate.*).
+	Extra cpanel.Args `cpanel:"-"`
+}
+
+// EditNovaForWordPressWebsite calls the UAPI function `WPX::edit_nova_for_wordpress_website` — Return Nova link for WordPress site
+//
+// This function opens one of the caller's WordPress sites in Nova for
+// WordPress. It returns a single-use link that signs the cPanel user in
+// to Nova with that site. Use the `WPX::get_nova_edit_eligibility`
+// function first to learn which sites Nova can edit.
+//
+// **Note:**
+//
+//   - You can call this function only from a cPanel session in a browser.
+//     The function refuses a call with an API token, and a call from the
+//     `uapi` command in a root shell.
+//   - cPanel refuses these callers with a UAPI error before the function
+//     runs: a demo account, an account without the `wp-toolkit` feature,
+//     and a Webmail session.
+//   - The function returns an error when the WordPress Toolkit call fails,
+//     when it cannot read the document roots or the home directory of the
+//     account, and when the system cannot create the link. For example,
+//     the server does not have a valid SSL certificate, the Nova
+//     integration of the server is not set up correctly, the system cannot
+//     create the API token for Nova, or a rule of the server or of the
+//     account changed after the call started. Treat such an error as a
+//     general failure.
+//   - A successful call creates a cPanel API token with full access that
+//     expires after two hours, and gives it to Nova. The system creates
+//     the token, so the account does not receive an "API Token Created"
+//     notification for it. The token appears in the account's list of API
+//     tokens. Each call creates its own token.
+//   - The link is valid for one use and for five minutes. Open the link.
+//     Do not parse it …
+//
+// This function requires an HTTP POST request.
+//
+// Available since cPanel & WHM version 138.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/cpanel.openapi/wpx/wpx-edit_nova_for_wordpress_website.md
+func (c *WpxClient) EditNovaForWordPressWebsite(ctx context.Context, args *WpxEditNovaForWordPressWebsiteArgs) (*cpanel.UAPIResult[WpxEditNovaForWordPressWebsiteData], error) {
+	return cpanel.UAPICall[WpxEditNovaForWordPressWebsiteData](ctx, c.c, http.MethodPost, "WPX", "edit_nova_for_wordpress_website", args)
+}
+
+// What Nova answered. This key is present only when
+// the `status` return field is `nova_unreachable`.
+//
+// This value is for support. Do not show its `code`
+// or its `message` to the user.
+type WpxEditNovaForWordPressWebsiteDataNovaError struct {
+	// The error code from Nova, without control
+	// characters and cut to 512 characters. This key is
+	// present only when Nova sent one.
+	Code string `json:"code"`
+
+	// The error message from Nova, without control
+	// characters and cut to 512 characters. This key is
+	// present only when Nova sent one.
+	Message string `json:"message"`
+
+	// The HTTP status of the answer from Nova.
+	//
+	// - `0` - There is no HTTP status to report: the
+	//   system could not connect to Nova, the request
+	//   timed out, or Nova answered without an error
+	//   but the system could not read the answer.
+	// - Any other value - The HTTP status code that
+	//   Nova returned.
+	Status int64 `json:"status"`
+}
+
+// The result of the launch. A key that does not apply to the
+// value of the `status` return field is absent. This value is `null` when the function
+// returns an error.
+type WpxEditNovaForWordPressWebsiteData struct {
+	// The domain of the site that the link opens: the
+	// lower-case host of the site address, without a port and
+	// without a leading `www.`. This can differ from the
+	// `domain` parameter. This key is present only when
+	// the `status` return field is `success`.
+	Domain string `json:"domain"`
+
+	// The link that signs the user in to Nova with the site.
+	// It is valid for one use and for five minutes. This key
+	// is present only when the `status` return field is
+	// `success`.
+	MagicLink string `json:"magic_link"`
+
+	// What Nova answered. This key is present only when
+	// the `status` return field is `nova_unreachable`.
+	//
+	// This value is for support. Do not show its `code`
+	// or its `message` to the user.
+	NovaError WpxEditNovaForWordPressWebsiteDataNovaError `json:"nova_error"`
+
+	// Why Nova cannot edit the site. This key is present only
+	// when the `status` return field is `not_available`.
+	//
+	// - `not_at_document_root` - The WordPress root of the
+	//   site is not the document root of its domain.
+	// - `wordpress_files_missing` - The site is at the
+	//   document root of its domain, but `wp-load.php` or
+	//   `wp-includes/version.php` is missing there. …
+	Reason string `json:"reason"`
+
+	// The result of the launch. The function returns every
+	// refusal as one of these values in a successful result,
+	// not as an error.
+	//
+	// - `success` - Nova returned the link. The `magic_link`
+	//   return field holds the link, and the `domain` return
+	//   field holds the domain of the site.
+	// - `not_allowed` - A rule of the server or of the
+	//   account refuses the caller, or the request is not
+	//   from a cPanel session i …
+	Status string `json:"status"`
+}
+
 // WpxGetAdminAccountArgs are the parameters of the UAPI function `WPX::get_admin_account`.
 type WpxGetAdminAccountArgs struct {
 	// The WordPress Toolkit installation id, as returned in the `wptk_id` field of `list_websites`.
@@ -404,6 +544,69 @@ type WpxGetCredentialsData struct {
 
 	// Always an empty string. This function never returns a WordPress password.
 	Password string `json:"password"`
+}
+
+// GetNovaEditEligibility calls the UAPI function `WPX::get_nova_edit_eligibility` — Return WordPress sites Nova can edit
+//
+// This function returns a list of the account's WordPress sites that Nova can edit. Use the results to decide where to show the "Edit with AI" action.
+//
+// **Note:**
+//
+// * The function returns `not_allowed` instead of a site list if the server or account does not meet the requirements. For details, read the `data.status` return field.
+// * The function returns an error, not an empty `sites` array, when the WordPress Toolkit call fails, when the system can't read the account's document roots, or when the account's home directory doesn't resolve.
+// * The API also returns an error before the function runs for a demo account, an account without the `wp-toolkit` feature, and a Webmail session.
+// * Treat an API error and `not_allowed` the same way, and show nothing.
+//
+// Available since cPanel & WHM version 138.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/cpanel.openapi/wpx/wpx-get_nova_edit_eligibility.md
+func (c *WpxClient) GetNovaEditEligibility(ctx context.Context, extra ...cpanel.Args) (*cpanel.UAPIResult[WpxGetNovaEditEligibilityData], error) {
+	return cpanel.UAPICall[WpxGetNovaEditEligibilityData](ctx, c.c, http.MethodGet, "WPX", "get_nova_edit_eligibility", cpanel.CombineArgs(extra...))
+}
+
+// WpxGetNovaEditEligibilityDataSitesItem is a generated payload type.
+type WpxGetNovaEditEligibilityDataSitesItem struct {
+	// The domain name in the site's address, in lowercase, without a port or a leading `www.`. This is a domain on the cPanel account.
+	//
+	// **Note:**
+	//
+	// This value can differ from the `domain` that the `list_websites` function returns for the same site. To match sites between the two functions, use `wptk_id`, not `domain`.
+	Domain string `json:"domain"`
+
+	// The reason Nova cannot edit the site. The response includes
+	// this key only if `status` is `not_available`.
+	//
+	// * `not_at_document_root` — The site's WordPress installation is not in the document root of its domain.
+	// * `wordpress_files_missing` — The site is in the document root of its domain, but the `wp-load.php` file or the `wp-includes/version.php` file is missing. …
+	Reason string `json:"reason"`
+
+	// Whether Nova can edit the site.
+	//
+	// * `available` — Nova can edit the site.
+	// * `not_available` — Nova cannot edit the site. See
+	//   `reason`.
+	//
+	// Possible values: `available`, `not_available`.
+	Status string `json:"status"`
+
+	// The WordPress Toolkit instance ID of the site.
+	WptkID int64 `json:"wptk_id"`
+}
+
+// The eligibility state and the site rows.
+type WpxGetNovaEditEligibilityData struct {
+	// The WordPress sites on the account that the function can list. The response omits this key if `status` is `not_allowed`. The array is empty if `status` is `allowed`, but the account has no site that the function can list.
+	//
+	// A site does **not** appear in this array if: …
+	Sites []WpxGetNovaEditEligibilityDataSitesItem `json:"sites"`
+
+	// Whether the account can use the check.
+	//
+	// * `allowed` — The account can use the check. The `sites` array lists the sites that the check can name.
+	// * `not_allowed` — A server or account rule refuses the check. The response has no `sites` key. This is a successful result, not an error. The function does not report which rule refused it.
+	//
+	// The function returns `not_allowed` when: …
+	Status string `json:"status"`
 }
 
 // WpxGetPHPCompatibilityArgs are the parameters of the UAPI function `WPX::get_php_compatibility`.
@@ -759,7 +962,7 @@ type WpxGetWebsiteData struct {
 	// The filesystem path to the WordPress root.
 	Documentroot string `json:"documentroot"`
 
-	// The normalized bare hostname of the site.
+	// The normalized bare hostname of the site. A leading `www.` is dropped when the rest is a domain of the account.
 	Domain string `json:"domain"`
 
 	// Whether WordPress Toolkit reports the installation as infected.
@@ -1068,7 +1271,7 @@ type WpxListWebsitesDataDomainsItem struct {
 	// The filesystem path to the WordPress root.
 	Documentroot string `json:"documentroot"`
 
-	// The normalized bare hostname of the site.
+	// The normalized bare hostname of the site. A leading `www.` is dropped when the rest is a domain of the account.
 	Domain string `json:"domain"`
 
 	// Whether WordPress Toolkit reports the installation as infected.

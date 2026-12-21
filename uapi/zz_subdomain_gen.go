@@ -63,6 +63,10 @@ type SubDomainAddsubdomainArgs struct {
 //
 // When you disable the [Web Server role](https://go.cpanel.net/serverroles#roles), the system **disables** this function.
 //
+// **Note:**
+//
+// This function is **not** available in demo mode.
+//
 // Available since cPanel & WHM version cPanel 70.
 //
 // Documentation: https://api.docs.cpanel.net/specifications/cpanel.openapi/subdomain/subdomain-addsubdomain.md
@@ -73,7 +77,7 @@ func (c *SubDomainClient) Addsubdomain(ctx context.Context, args *SubDomainAddsu
 // SubDomainChangedocrootArgs are the parameters of the UAPI function `SubDomain::changedocroot`.
 type SubDomainChangedocrootArgs struct {
 	// The new document root as a path relative to the user's home
-	// directory. The target directory **must** already exist, and the path **must** begin with `public_html/` if the
+	// directory. The function creates the directory if it does not exist. The path **must** begin with `public_html/` if the
 	// *Restrict document roots to public_html* value is set to *On* in
 	// WHM's [*Tweak Settings*](https://go.cpanel.net/TweakSettings-Domains)
 	// interface (*WHM >> Home >> Server Configuration >> Tweak Settings*).
@@ -93,14 +97,19 @@ type SubDomainChangedocrootArgs struct {
 // Changedocroot calls the UAPI function `SubDomain::changedocroot` — Change a subdomain or addon domain document root
 //
 // This function changes the document root for a subdomain or addon domain
-// that the calling cPanel user owns.
+// that the calling cPanel user owns. It replaces the API 2 `SubDomain::changedocroot`
+// function: like that function, it creates the new document root, as the
+// calling cPanel user with mode `0755`, if the directory does not exist.
 //
 // **Important:**
 //
 //   - This function does **not** apply to the account's primary domain.
 //     Use the WHM API `set_primary_domain_docroot` function to change the document root for a primary domain.
-//   - The target directory must already exist before you call this function.
-//     The function does not create it.
+//   - If the target directory does not exist, the function creates it, and any missing
+//     parent directories, before it changes the document root. An existing directory
+//     keeps its permissions. If the path
+//     exists and is not a directory, the function returns an error and does not
+//     change the document root.
 //   - This function does **not** move any files. You must ensure that the files
 //     exist in the new path when you call this function.
 //   - Any parked domains (`ServerAlias` entries) on the affected domain will
@@ -110,8 +119,11 @@ type SubDomainChangedocrootArgs struct {
 //   - To revert a document root change, call this function again with the
 //     original path.
 //
+// The calling cPanel user's account must have the `subdomains` or the `addondomains`
+// feature. The function checks this before it creates a directory.
+//
 // When you disable the [Web Server role](https://go.cpanel.net/serverroles#roles),
-// the system **disables** this function.
+// the system **disables** this function. …
 //
 // Available since cPanel & WHM version 11.
 //

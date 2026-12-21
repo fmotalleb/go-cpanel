@@ -629,7 +629,7 @@ func (c *MarketClient) GetProviderSpecificDCVConstraints(ctx context.Context, ar
 
 // MarketGetProviderSpecificDCVConstraintsData is a generated payload type.
 type MarketGetProviderSpecificDCVConstraintsData struct {
-	// An array that lists the characters which the provider allows in the DCV check file's filename.
+	// An array of characters that the provider allows in the DCV check file's filename. Each value in the array must be exactly one byte.
 	DCVFileAllowedCharacters []string `json:"dcv_file_allowed_characters"`
 
 	// The DCV check file extension that the provider requires.

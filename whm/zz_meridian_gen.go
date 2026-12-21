@@ -11,6 +11,59 @@ import (
 	cpanel "github.com/fmotalleb/go-cpanel"
 )
 
+// InstallExtension calls the WHM API 1 function `install_extension` — Install a Meridian extension
+//
+// This function installs a Meridian extension, with every contribution that it
+// holds, as one unit. It writes the extension's registry entry, puts its bundles
+// in a new version folder in the Meridian theme, and rewrites the extension lists
+// that Meridian reads.
+//
+//   - If the extension is installed already, a newer version upgrades it, and the
+//     same version changes nothing.
+//   - The function refuses a lower version unless the `allow_downgrade` parameter
+//     is `1`.
+//   - The function refuses the whole extension, and changes nothing, when the
+//     `set.json` file is not valid, when a contribution uses a slot that this
+//     Meridian does not serve, when the set declares no SDK range or a range
+//     that is not met, or when a contribution ID is used more than once.
+//
+// The function logs each change to the `/usr/local/cpanel/logs/error_log` file.
+//
+// **Note:**
+//
+// * Only the `root` user can call this function.
+// * This function is only available over SSL connections.
+//
+// This function requires an HTTP POST request.
+//
+// Available since cPanel & WHM version 138.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/whm.openapi/meridian/meridian-install_extension.md
+func (c *Client) InstallExtension(ctx context.Context, extra ...cpanel.Args) (*cpanel.WHMResult[InstallExtensionData], error) {
+	return cpanel.WHMCall[InstallExtensionData](ctx, c.c, http.MethodPost, "install_extension", cpanel.CombineArgs(extra...))
+}
+
+// InstallExtensionData is a generated payload type.
+type InstallExtensionData struct {
+	// The Meridian extension's ID, `<publisher>.<set>`.
+	ID string `json:"id"`
+
+	// The version that this call replaced. The function only
+	// returns this value when it replaced an installed version.
+	PreviousVersion string `json:"previous_version"`
+
+	// What the function did.
+	//
+	//   * `installed` — The extension was installed.
+	//   * `upgraded` — A newer version replaced the installed version.
+	//   * `downgraded` — A lower version replaced the installed version.
+	//   * `unchanged` — The same version is installed already. Nothing changed.
+	Status string `json:"status"`
+
+	// The Meridian extension's version.
+	Version string `json:"version"`
+}
+
 // ListPostLoginLandingsArgs are the parameters of the WHM API 1 function `list_post_login_landings`.
 type ListPostLoginLandingsArgs struct {
 	// The cPanel account username or a valid email address of a login that
@@ -72,4 +125,108 @@ type ListPostLoginLandingsData struct {
 	//
 	// * `website_builders` — Website builders.
 	Available map[string][]ListPostLoginLandingsDataAvailableValueItem `json:"available"`
+}
+
+// UninstallExtensionArgs are the parameters of the WHM API 1 function `uninstall_extension`.
+type UninstallExtensionArgs struct {
+	// The Meridian extension's ID, `<publisher>.<set>`.
+	//
+	// This parameter is required.
+	ID string `cpanel:"id"`
+
+	// Extra carries any additional arguments (e.g. UAPI/WHM meta arguments such as api.filter.*, api.sort.*, api.paginate.*).
+	Extra cpanel.Args `cpanel:"-"`
+}
+
+// UninstallExtension calls the WHM API 1 function `uninstall_extension` — Uninstall a Meridian extension
+//
+// This function uninstalls a Meridian extension as one unit. It removes the
+// extension's registry entry and rewrites the extension lists that Meridian
+// reads. The extension's version folders are removed at a later list write that
+// no longer names them. The extension's on/off rule stays, so a later install
+// returns it.
+//
+// The function logs each change to the `/usr/local/cpanel/logs/error_log` file.
+//
+// This function also removes a corrupt registry entry, one that is empty,
+// does not parse, is not a JSON object, does not match the stored entry
+// shape, or names an extension other than its file name. The served
+// extension lists leave such an entry out, and an install or upgrade of its
+// ID fails until this function removes it.
+//
+// **Note:**
+//
+// * Only the `root` user can call this function.
+// * This function is only available over SSL connections.
+//
+// Available since cPanel & WHM version 138.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/whm.openapi/meridian/meridian-uninstall_extension.md
+func (c *Client) UninstallExtension(ctx context.Context, args *UninstallExtensionArgs) (*cpanel.WHMResult[UninstallExtensionData], error) {
+	return cpanel.WHMCall[UninstallExtensionData](ctx, c.c, http.MethodGet, "uninstall_extension", args)
+}
+
+// UninstallExtensionData is a generated payload type.
+type UninstallExtensionData struct {
+	// The Meridian extension's ID, `<publisher>.<set>`.
+	ID string `json:"id"`
+
+	// What the function did.
+	//
+	//   * `uninstalled` — The extension was uninstalled.
+	Status string `json:"status"`
+
+	// The Meridian extension's version. Absent when the
+	// function removed a corrupt registry entry, which no
+	// longer tells the version.
+	Version string `json:"version"`
+}
+
+// UpgradeExtension calls the WHM API 1 function `upgrade_extension` — Upgrade a Meridian extension
+//
+// This function upgrades an installed Meridian extension, with every
+// contribution that it holds, as one unit. It puts the new version in its own
+// version folder and switches Meridian to it in one step. Contributions that the
+// new version dropped are gone. The owner's on/off rule for the extension
+// stays; where there is none, the new version's `disabledByDefault` applies.
+//
+//   - The function fails if the extension is not installed.
+//   - The same version changes nothing.
+//   - The function refuses a lower version unless the `allow_downgrade` parameter
+//     is `1`.
+//
+// The function logs each change to the `/usr/local/cpanel/logs/error_log` file.
+//
+// **Note:**
+//
+// * Only the `root` user can call this function.
+// * This function is only available over SSL connections.
+//
+// This function requires an HTTP POST request.
+//
+// Available since cPanel & WHM version 138.
+//
+// Documentation: https://api.docs.cpanel.net/specifications/whm.openapi/meridian/meridian-upgrade_extension.md
+func (c *Client) UpgradeExtension(ctx context.Context, extra ...cpanel.Args) (*cpanel.WHMResult[UpgradeExtensionData], error) {
+	return cpanel.WHMCall[UpgradeExtensionData](ctx, c.c, http.MethodPost, "upgrade_extension", cpanel.CombineArgs(extra...))
+}
+
+// UpgradeExtensionData is a generated payload type.
+type UpgradeExtensionData struct {
+	// The Meridian extension's ID, `<publisher>.<set>`.
+	ID string `json:"id"`
+
+	// The version that this call replaced. The function only
+	// returns this value when it replaced an installed version.
+	PreviousVersion string `json:"previous_version"`
+
+	// What the function did.
+	//
+	//   * `upgraded` — A newer version replaced the installed version.
+	//   * `downgraded` — A lower version replaced the installed version.
+	//   * `unchanged` — The same version is installed already. Nothing changed.
+	Status string `json:"status"`
+
+	// The Meridian extension's version.
+	Version string `json:"version"`
 }

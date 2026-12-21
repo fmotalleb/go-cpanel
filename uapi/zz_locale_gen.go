@@ -85,7 +85,14 @@ type LocaleSetLocaleArgs struct {
 
 // SetLocale calls the UAPI function `Locale::set_locale` — Update cPanel account locale
 //
-// This function sets the account's locale.
+// This function sets the account's locale. It fails when the `locale` parameter is missing or is not a locale that the server recognizes.
+//
+// This function replaces API 2's `SetLang::setlocale` function, which calls it. A direct call to this function runs the hooks registered on the `UAPI::Locale::set_locale` event. A call through API 2 runs only the hooks registered on the `Api2::SetLang::setlocale` event.
+//
+// **Note:**
+//
+// * The account must have the *Change Language* (`setlang`) feature.
+// * This function is not available in demo mode.
 //
 // Available since cPanel & WHM version cPanel 82.
 //

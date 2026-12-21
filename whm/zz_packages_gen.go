@@ -1243,14 +1243,31 @@ func (c *Client) GetFeaturelistData(ctx context.Context, args *GetFeaturelistDat
 
 // GetFeaturelistDataDataFeaturesItem is a generated payload type.
 type GetFeaturelistDataDataFeaturesItem struct {
+	// The Perl module that decides whether the server offers the feature. The function returns this value for every feature.
+	//
+	// The system runs the module as the `root` user in a separate process. The system runs the module when any of the following events occur: …
+	AvailabilityModule string `json:"availability_module"`
+
 	// CSS class name to apply styling to the custom label in the feature manager interfaces.
 	BadgeClass string `json:"badge_class"`
 
 	// Custom label shown on the feature manager interfaces. This label will be localized into the current users language.
 	BadgeLabel string `json:"badge_label"`
 
-	// List of feature names that are required dependencies for this feature to function properly.
-	DependEncies []string `json:"dependencies"`
+	// Whether the feature is enabled when no feature list sets it. The function returns this value for every feature.
+	//
+	// * `1` — Enabled.
+	// * `0` — Disabled until a feature list enables it.
+	// * `null` — Not set. The feature is enabled when no feature list sets it.
+	//
+	// Possible values: `1`, `0`, `None`.
+	DefaultValue *int64 `json:"default_value"`
+
+	// List of feature names that are required dependencies for this feature to function properly. A dependency on a feature that the server does not offer (see the `availability_module` return field) is not listed.
+	Dependencies []string `json:"dependencies"`
+
+	// The feature's items from the `dependencies` return field that the `disabled` feature list disables. The function returns this value for every feature, as an empty array when there are none.
+	DisabledDependencies []string `json:"disabled_dependencies"`
 
 	// The feature's ID.
 	ID string `json:"id"`
@@ -1295,6 +1312,9 @@ type GetFeaturelistDataDataFeaturesItem struct {
 	// Array of regular expression patterns used to enforce mutual exclusion with other features. When this feature is enabled, any features matching these patterns cannot be enabled simultaneously. This is primarily used for standalone experiences where only one feature should redirect users upon login. …
 	OnlyOneRules []string `json:"only_one_rules"`
 
+	// The Perl module that calculates the URL where users should be redirected to when logging into cPanel, instead of the `redirect_url` return field. An empty string means that the system uses the `redirect_url` return field.
+	RedirectModule string `json:"redirect_module"`
+
 	// The URL where users should be redirected to when logging into cPanel.
 	RedirectURL string `json:"redirect_url"`
 
@@ -1314,14 +1334,9 @@ type GetFeaturelistDataDataFeaturesItem struct {
 	// * `1` — The feature list includes this feature.
 	// * `0` — The feature list does **not** include this feature.
 	//
-	// **Note:**
+	// When the feature list does not set the feature, this return shows the value accounts receive: the `default` feature list's setting, then the feature's `default_value` return field, then `1`.
 	//
-	// The `disabled` feature list uses the **opposite** logic for this return.
-	//
-	// * `1` — The `disabled` feature list does **not** include this feature.
-	// * `0` — The `disabled` feature list includes this feature.
-	//
-	// Possible values: `1`, `0`.
+	// **Note:** …
 	Value int64 `json:"value"`
 }
 

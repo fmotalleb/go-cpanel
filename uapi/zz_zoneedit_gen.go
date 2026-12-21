@@ -30,16 +30,24 @@ type ZoneEditResetZoneArgs struct {
 //
 // **Important:**
 //
-//   - This action **destroys** every custom record in the zone. Records that
-//     the zone template does not recreate, for example `MX`, `TXT` and
-//     `CNAME` records added by hand, are lost.
-//   - The reset outcome is reported in the `data` field rather than in the
-//     `status` field. A call can succeed at the API level while the zone
-//     rebuild itself fails, so check the `result.status` field in the
-//     returned data.
+//   - This action **destroys** every custom record in the zone except its
+//     `TXT` records, which the reset keeps. Records that the zone template
+//     does not recreate, for example `MX` and `CNAME` records added by
+//     hand, are lost.
+//   - When the zone rebuild fails, the function fails. The `status` field
+//     is `0`, the `errors` field holds the rebuild's message, and the
+//     `data` field still holds the rebuild's reply. The rebuild also fails
+//     for a domain that the account does not own. Before cPanel 140, a
+//     failed rebuild returned a `status` value of `1`, with the failure
+//     only in the `data` field's `result.status` value.
+//
+// This function requires the Zone Editor (`zoneedit`) feature. It is
+// not available in demo mode.
 //
 // When you disable the [DNS role](https://go.cpanel.net/serverroles#roles),
 // the system **disables** this function.
+//
+// This function replaces cPanel API 2's `ZoneEdit::resetzone` function.
 //
 // Available since cPanel & WHM version cPanel 138.
 //

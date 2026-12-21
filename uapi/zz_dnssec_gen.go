@@ -326,12 +326,11 @@ type DNSSECEnableDNSSECArgs struct {
 
 	// The manner in which the system creates the security key.
 	//
-	// * `simple` — Use a single key for both KSK and ZSK. Use this value when the `algo_nom` parameter is greater than `8`.
-	// * `classic` — Use separate keys for KSK and ZSK. Use this value when the `algo_nom` parameter is equal to or less than `8`.
+	// * `simple` — Use a single key for both KSK and ZSK. Use this value only when the `algo_num` parameter is `13` or `14`.
+	// * `classic` — Use separate keys for KSK and ZSK. Use this value when the `algo_num` parameter is `5`, `6`, `7`, `8`, or `10`.
+	// * `auto` — Use the key setup of the `algo_num` algorithm: `classic` for `5`, `6`, `7`, `8`, and `10`, and `simple` for `13` and `14`.
 	//
-	// Possible values: `simple`, `classic`.
-	//
-	// Defaults to `classic`.
+	// Possible values: `simple`, `classic`, `auto`. …
 	KeySetup *string `cpanel:"key_setup,omitempty"`
 
 	// The number of times that the system rehashes the first resource record hash operation.

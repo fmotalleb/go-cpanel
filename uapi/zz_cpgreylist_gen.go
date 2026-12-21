@@ -25,7 +25,7 @@ func (c *CPGreyListClient) DisableAllDomains(ctx context.Context, extra ...cpane
 // CPGreyListDisableAllDomainsDataItem is a generated payload type.
 type CPGreyListDisableAllDomainsDataItem struct {
 	// The domains that your changes will affect.
-	DependEncies []string `json:"dependencies"`
+	Dependencies []string `json:"dependencies"`
 
 	// The domain.
 	Domain string `json:"domain"`
@@ -78,7 +78,7 @@ func (c *CPGreyListClient) DisableDomains(ctx context.Context, args *CPGreyListD
 // CPGreyListDisableDomainsDataItem is a generated payload type.
 type CPGreyListDisableDomainsDataItem struct {
 	// An array of domains that your changes will affect.
-	DependEncies []string `json:"dependencies"`
+	Dependencies []string `json:"dependencies"`
 
 	// The domain.
 	Domain string `json:"domain"`
@@ -115,7 +115,7 @@ func (c *CPGreyListClient) EnableAllDomains(ctx context.Context, extra ...cpanel
 // CPGreyListEnableAllDomainsDataItem is a generated payload type.
 type CPGreyListEnableAllDomainsDataItem struct {
 	// An array of domains that your changes will affect.
-	DependEncies []string `json:"dependencies"`
+	Dependencies []string `json:"dependencies"`
 
 	// The domain.
 	Domain string `json:"domain"`
@@ -165,7 +165,7 @@ func (c *CPGreyListClient) EnableDomains(ctx context.Context, args *CPGreyListEn
 // CPGreyListEnableDomainsDataItem is a generated payload type.
 type CPGreyListEnableDomainsDataItem struct {
 	// An array of domains that your changes will affect.
-	DependEncies []string `json:"dependencies"`
+	Dependencies []string `json:"dependencies"`
 
 	// The domain.
 	Domain string `json:"domain"`
@@ -235,7 +235,7 @@ type CPGreyListListDomainsDataItem struct {
 	CPGreyList CPGreyListListDomainsDataItemCPGreyList `json:"cPGreyList"`
 
 	// An array of domains that your changes to a selected domain will affect.
-	DependEncies []string `json:"dependencies"`
+	Dependencies []string `json:"dependencies"`
 
 	// The domain.
 	Domain string `json:"domain"`
